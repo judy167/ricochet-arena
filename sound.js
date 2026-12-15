@@ -2,6 +2,7 @@
 const sound = (() => {
   let ctx,
     mix,
+    effects,
     noise,
     player,
     volume = .5,
@@ -22,7 +23,7 @@ const sound = (() => {
         mix.gain.value = volume * maxGain;
         // Preserve the master gain and soften only near-clipping peaks.
         const limiter=ctx.createDynamicsCompressor();
-        limiter.threshold.value=-2;
+        limiter.threshold.value=-5;
         limiter.knee.value=2;
         limiter.ratio.value=14;
         limiter.attack.value=.002;
@@ -31,7 +32,14 @@ const sound = (() => {
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.5), ctx.sampleRate);
         const wave = noise.getChannelData(0);
         for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1;
-        player=scorePlayer(ctx,mix,noise);
+        // Separate buses preserve the slider and stop dense hits masking the score.
+        const music = ctx.createGain();
+        music.gain.value = 3.5;
+        music.connect(mix);
+        effects = ctx.createGain();
+        effects.gain.value = 0.31;
+        effects.connect(mix);
+        player=scorePlayer(ctx,music,noise);
       }
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
     } catch {
@@ -41,7 +49,7 @@ const sound = (() => {
   function tone(f, to, len, amount, type = "sine", delay = 0) {
     const t = ctx.currentTime + delay,
       env = ctx.createGain();
-    env.connect(mix);
+    env.connect(effects);
     env.gain.setValueAtTime(0.0001, t);
     env.gain.exponentialRampToValueAtTime(amount, t + 0.005);
     env.gain.exponentialRampToValueAtTime(0.0001, t + len);
@@ -65,7 +73,7 @@ const sound = (() => {
   }
   function play(kind) {
     if (!volume || !ctx || ctx.state !== "running" || ctx.currentTime < (next.get(kind) || 0)) return;
-    next.set(kind, ctx.currentTime + (kind === "bounce" ? 0.09 : 0.055));
+    next.set(kind, ctx.currentTime + (kind === "bounce" ? 0.14 : kind === "hit" ? 0.115 : 0.085));
     switch (kind) {
       case "shot":
         tone(245, 54, 0.15, 0.34, "triangle");

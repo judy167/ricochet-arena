@@ -7,6 +7,11 @@ function decide(s, m) {
     sin = Math.sin,
     min = Math.min,
     max = Math.max;
+  const mastery = "storm";
+  if (me.panic > 0) {
+    m.escT = m.stuckT = m.dx = m.dy = 0; m.lx = null;
+    return {dx:0,dy:0,angle:me.angle,fire:false,ult:false,mastery};
+  }
   m.t = (m.t || 0) + 1;
 
   const clearPt = (x, y, r) => {
@@ -40,11 +45,33 @@ function decide(s, m) {
         if ((x-ax-t*u)**2+(y-ay-t*v)**2 <= 256) {hit=true;break;}
         if ((ay>y)!==(p[i][1]>y) && x<ax+(y-ay)*u/v) hit=!hit;
       }
-      if (hit && me.mastery!==z.type) return z.type;
+      if (hit && mastery!==z.type) return z.type;
       if (hit) found=z.type;
     }
     return found;
   };
+
+  // 用真实边界找最近的安全入口，避开重叠异系及即将消失的地形。
+  const onIce = mastery !== "ice" && me.zones?.includes("ice");
+  const stack = me.debuffs?.["shock"]?.stacks ?? 0;
+  const preparing = me.ultCd <= 3 && me.ultStacks < 5 && !me.iceArmorHp;
+  const refill = (me.ammo?.["lightning"] || 0) < 1.5 && (me.ammoCd?.["lightning"] || 0) < 2 && stack < 3;
+  const need = preparing || refill;
+  let inlet = null;
+  if (need) for (const z of zones) {
+    if (z.type !== mastery) continue;
+    const x0 = z.cx ?? z.x+z.w/2, y0 = z.cy ?? z.y+z.h/2;
+    const consider = (x,y) => {
+      const d = hypot(x-me.x,y-me.y);
+      if (d >= (inlet?.d ?? 365) || (z.ttl != null && z.ttl < d/1.5+25)) return;
+      if (clearPt(x,y,17) && zoneAt(x,y) === mastery) inlet = {x,y,d};
+    };
+    if (zoneAt(me.x,me.y) === mastery) consider(me.x,me.y);
+    consider(x0,y0);
+    for (let i=0;i<(z.poly?.length||0);i+=4) {
+      const [x,y]=z.poly[i];consider(x*.92+x0*.08,y*.92+y0*.08);
+    }
+  }
 
   const maxHp = s.rules?.hp || 200;
 
@@ -52,7 +79,7 @@ function decide(s, m) {
   const moved = m.lx != null ? hypot(me.x - m.lx, me.y - m.ly) : 10;
   m.lx = me.x;
   m.ly = me.y;
-  if (moved < 2.2 && me.zone !== "ice" && !(me.debuffs?.freeze?.timer > 0)) {
+  if (moved < 2.2 && !onIce && !(me.debuffs?.freeze?.timer > 0)) {
     m.stuckT = (m.stuckT || 0) + 1;
     if (m.stuckT >= 3) {
       let bestA = atan2(H / 2 - me.y, W / 2 - me.x),
@@ -77,7 +104,7 @@ function decide(s, m) {
   }
 
   if (!foes || !foes.length) {
-    const goal = items[0] || { x: W / 2, y: H / 2 };
+    const goal = inlet || items[0] || { x: W / 2, y: H / 2 };
     let bestA = atan2(goal.y - me.y, goal.x - me.x), bestS = -1e9;
     for (let k = 0; k < 16; k++) {
       const a = (k * Math.PI * 2) / 16, ux = cos(a), uy = sin(a);
@@ -85,7 +112,8 @@ function decide(s, m) {
       if (!clearPt(nx, ny, 17.5)) continue;
       let sc = (hypot(goal.x - me.x, goal.y - me.y) - hypot(goal.x - nx, goal.y - ny)) * 2;
       if (!clearPt(me.x + ux * 48, me.y + uy * 48, 17.5)) sc -= 35;
-      if (zoneAt(nx, ny)) sc -= 90;
+      const ground = zoneAt(nx,ny);
+      if (ground) sc += ground === mastery ? (need ? 50 : 5) : -140;
       sc += (ux * (m.dx || 0) + uy * (m.dy || 0)) * 12;
       if (sc > bestS) { bestS = sc; bestA = a; }
     }
@@ -98,8 +126,9 @@ function decide(s, m) {
   for (const f of foes) {
     const d = hypot(f.x - me.x, f.y - me.y);
     const sc = (maxHp - f.hp) * 0.5 * 2.0 - Math.abs(d - 280) * 0.35 + (hasLOS(me.x, me.y, f.x, f.y) ? 90 : 0);
-    if (sc > bestTScore) {
-      bestTScore = sc;
+    const priority = sc + (f.panic > 0 ? 55 : 0) - (f.mastery === mastery ? 32 : 0);
+    if (priority > bestTScore) {
+      bestTScore = priority;
       target = f;
     }
   }
@@ -123,7 +152,7 @@ function decide(s, m) {
     }
   }
 
-  const spd = (me.zone === "ice" ? 15 : 150) * (me.haste > 0 ? 1.35 : 1);
+  const spd = onIce ? (me.haste ? 37.5 : 15) : 150 * (me.haste ? 1.35 : 1) * (me.cloak ? .94 : 1) * (me.debuffs?.slow?.timer ? .76 : 1);
   const strafeDir = Math.floor(m.t / 30) % 2 ? 1 : -1;
   const hasSight = hasLOS(me.x, me.y, target.x, target.y);
   const idealD = max(155, 255 - (s.escalation || 0) * 14);
@@ -150,7 +179,7 @@ function decide(s, m) {
     // 精准躲弹
     for (let bi = 0; bi < balls.length; bi++) {
       const b = balls[bi];
-      if (b.mine && b.bounces === 0) continue;
+      if (b.mine) continue;
       const rx = nx1 - b.x,
         ry = ny1 - b.y;
       const rvx = ux * spd - b.vx,
@@ -171,19 +200,14 @@ function decide(s, m) {
 
     const zt = zoneAt(nx1, ny1);
     const esc = s.dmgScale || 1;
-    const wantStorm = me.hp > maxHp * 0.38 && (me.ammo?.lightning || 0) <= 0 && (me.ammoCd?.lightning || 0) <= 0;
     if (zt === "lava") sc -= 110 * esc;
     else if (zt === "ice") sc -= 125 * esc;
-    else if (zt === "storm") sc += wantStorm ? 36 : -35;
+    else if (zt === "storm") sc += need ? 82 : 24;
 
-    const stormZ = (me.hp > maxHp * 0.38 && (me.ammo?.lightning || 0) <= 0 && (me.ammoCd?.lightning || 0) <= 0) ? zones.find((z) => z.type === "storm") : null;
-    if (bestIt && bestItScore > 36) {
-      const d0 = hypot(bestIt.x - me.x, bestIt.y - me.y),
-        d1 = hypot(bestIt.x - nx2, bestIt.y - ny2);
-      sc += (d0 - d1) * 2.4;
-    } else if (stormZ && hypot(stormZ.x + stormZ.w / 2 - me.x, stormZ.y + stormZ.h / 2 - me.y) < 260) {
-      const sx = stormZ.x + stormZ.w / 2, sy = stormZ.y + stormZ.h / 2;
-      sc += (hypot(sx - me.x, sy - me.y) - hypot(sx - nx2, sy - ny2)) * 2.0;
+    if (inlet && dFoe > 170 && bestItScore < 190) {
+      sc += (inlet.d - hypot(inlet.x-nx2,inlet.y-ny2))*2.4;
+    } else if (bestIt && bestItScore > 36) {
+      sc += (hypot(bestIt.x-me.x,bestIt.y-me.y) - hypot(bestIt.x-nx2,bestIt.y-ny2))*2.4;
     } else {
       const dfNext = hypot(target.x - nx2, target.y - ny2);
       sc -= Math.abs(dfNext - idealD) * 0.6;
@@ -203,11 +227,11 @@ function decide(s, m) {
 
   // 精准预判 + 边界反弹狙击
   const hasElem = (me.ammo?.fire || 0) > 0 || (me.ammo?.ice || 0) > 0 || (me.ammo?.lightning || 0) > 0;
-  const bSpd = (me.vamp > 0 ? 460 : 400) * (hasElem ? 1.5 : 1);
+  const bSpd = (me.vamp > 0 ? 460 : 400) * (hasElem ? 1.5 : 1) * (me.ultFire ? s.rules.ultFireSpeedMult : 1);
   let px = target.x,
     py = target.y;
   for (let k = 0; k < 2; k++) {
-    const tLead = min(0.75, hypot(px - me.x, py - me.y) / bSpd);
+    const tLead = min(target.panic > 0 ? 0.18 : 0.75, hypot(px - me.x, py - me.y) / bSpd);
     px = max(20, min(W - 20, target.x + target.vx * tLead));
     py = max(20, min(H - 20, target.y + target.vy * tLead));
   }
@@ -242,6 +266,9 @@ function decide(s, m) {
 
   m.dx = bdx;
   m.dy = bdy;
-  const ult = Boolean(me.ultReady && (foes.length >= 1));
+  const ult = Boolean(me.ultReady && !me.ultCd && foes.some(f => f.mastery !== "storm"));
+  // 距大招仅差一层时留弹；近战、收割和隐身出手优先。
+  if (preparing && me.ultStacks === 4 && me.zones?.includes(mastery) &&
+      me.ammo?.["lightning"] && dFoe > 175 && target.hp > 46 && !me.cloak && !me.ultFire) fire = false;
   return { dx: bdx, dy: bdy, angle: aim, fire, mastery: "storm", ult };
 }

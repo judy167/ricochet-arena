@@ -26,8 +26,11 @@ const RULES = Object.freeze({
   freezeChance: 0.08,
   freezeDuration: 1.6,
   paralyzeDuration: 1.25,
-  // Elemental Ultimates (spend 5 debuff stacks)
+  panicChance: 0.1,
+  panicDuration: 3,
+  // Elemental ultimates spend five stacks; cooldown starts on cast.
   ultCost: 5,
+  ultCooldown: Object.freeze({ lava: 10, storm: 25, ice: 30 }),
   ultFireDuration: 10,
   ultFireRateMult: 4.0,
   ultFireSpeedMult: 1.45,
@@ -147,6 +150,7 @@ function game(map) {
 
   function makeDebuffs() {
     return {
+      panic: { stacks: 0, timer: 0, max: R.panicDuration * 100 },
       burn: { stacks: 0, timer: 0, max: mod.burnMax },
       frost: { stacks: 0, timer: 0, max: 500 },
       shock: { stacks: 0, timer: 0, max: 500 },
@@ -195,6 +199,11 @@ function game(map) {
       ammo: { fire: 0, ice: 0, lightning: 0 },
       ammoCd: { fire: 0, ice: 0, lightning: 0 },
       mastery: null,
+      burnClock: 0,
+      fleeTicks: 0,
+      // Separate per-seat stream: visual frames and other players cannot advance it.
+      panicRoll: geometry.randomStream((map.seed ^ Math.imul((map.seats?.[i] ?? i)+1,0x743b75ad)) >>> 0),
+      ultCd: 0,
       ultFire: 0,
       ultFireShots: 0,
       ultStorm: 0,
@@ -261,6 +270,15 @@ function game(map) {
   const totalDebuffStacks = (o) =>
     o.debuffs.burn.stacks + o.debuffs.frost.stacks + o.debuffs.shock.stacks;
 
+  // Matching terrain is a resource, not a status ailment. Hostile elemental
+  // effects are filtered separately so that mixed hits keep their other elements.
+  const immune = (o, kind) =>
+    (o.mastery === "lava" && ["burn", "panic"].includes(kind)) ||
+    (o.mastery === "ice" && ["frost", "freeze", "slow"].includes(kind)) ||
+    (o.mastery === "storm" && ["shock", "paralyze"].includes(kind));
+  const canCast = (o) =>
+    o.hp > 0 && !o.debuffs.panic.timer && o.ultCd === 0 &&
+    totalDebuffStacks(o) >= R.ultCost && !o.ultFire && o.iceArmorHp <= 0 && !o.ultStorm;
   const updateStatus = (o) => {
     o.zones = zonesAt(o);
     o.zone = o.zones[0];
@@ -272,14 +290,15 @@ function game(map) {
       o.debuffs.paralyze.stacks = 0;
       o.debuffs.slow.timer = 0;
       o.debuffs.slow.stacks = 0;
-      o.locked = false;
+      o.locked = o.debuffs.panic.timer > 0;
       return;
     }
-    const inStorm = o.zones.includes("storm");
+    if (o.mastery === "storm") o.lock = 0;
+    const inStorm = o.mastery !== "storm" && o.zones.includes("storm");
     const paralyzed = o.debuffs.paralyze.timer > 0;
     const frozen = o.debuffs.freeze.timer > 0;
     if (inStorm) o.lock = Math.max(o.lock, 20);
-    o.locked = inStorm || paralyzed || frozen || o.lock > 0;
+    o.locked = o.debuffs.panic.timer > 0 || inStorm || paralyzed || frozen || o.lock > 0;
   };
   p.forEach(updateStatus);
 
@@ -301,11 +320,12 @@ function game(map) {
     }
   }
 
-  function applyDebuff(o, kind, addStacks = 1) {
-    if (o.hp <= 0) return;
+  function applyDebuff(o, kind, addStacks = 1, terrain = false) {
+    if (o.hp <= 0 || (!terrain && immune(o,kind))) return;
     if (o.iceArmorHp > 0 && (kind === "slow" || kind === "freeze" || kind === "paralyze")) return;
     const d = o.debuffs[kind];
     if (!d) return;
+    if (kind === "burn" && !d.stacks) o.burnClock = 0;
     d.timer = d.max;
     if (kind === "burn" || kind === "frost" || kind === "shock") {
       d.stacks = Math.min(6, d.stacks + addStacks);
@@ -352,7 +372,7 @@ function game(map) {
     pendingEvents.push({ type: "shatter", x: owner.x, y: owner.y, r, id: owner.id });
     for (const foe of p) {
       if (foe === owner || foe.hp <= 0) continue;
-      if (distance(owner, foe) <= r) {
+      if (foe.mastery !== "ice" && distance(owner, foe) <= r) {
         dealDamage(foe, dmg);
         applyDebuff(foe, "frost", 2);
         if (foe.hp > 0 && foe.iceArmorHp <= 0 && roll() < R.iceShatterFreezeChance) {
@@ -399,6 +419,7 @@ function game(map) {
   }
 
   const snapDebuffs = (d) => ({
+    panic: { ...d.panic },
     burn: { stacks: d.burn.stacks, timer: d.burn.timer, max: d.burn.max },
     frost: { stacks: d.frost.stacks, timer: d.frost.timer, max: d.frost.max },
     shock: { stacks: d.shock.stacks, timer: d.shock.timer, max: d.shock.max },
@@ -420,7 +441,9 @@ function game(map) {
     zones: [...(o.zones || [])],
     mastery: o.mastery,
     ultStacks: totalDebuffStacks(o),
-    ultReady: totalDebuffStacks(o) >= R.ultCost && !o.ultFire && o.iceArmorHp <= 0 && !o.ultStorm,
+    ultReady: canCast(o),
+    panic: o.debuffs.panic.timer / 100,
+    ultCd: o.ultCd / 100,
     ultFire: o.ultFire / 100,
     ultStorm: o.ultStorm / 100,
     iceArmorHp: Math.round(o.iceArmorHp),
@@ -550,17 +573,45 @@ function game(map) {
     };
   }
 
+  function fearCheck(o) {
+    if (o.mastery === "lava" || !o.debuffs.burn.stacks || o.debuffs.panic.timer) {
+      o.burnClock=0;
+      return false;
+    }
+    if (++o.burnClock < 100) return false;
+    o.burnClock=0;
+    return o.panicRoll() < R.panicChance;
+  }
+
+  function flee(o,k) {
+    // Keep a heading for a short run; turn immediately if a wall cuts it off.
+    if (o.fleeTicks <= 0) {
+      o.angle=o.panicRoll()*Math.PI*2;
+      o.fleeTicks=32+Math.floor(o.panicRoll()*27);
+    }
+    o.fleeTicks--;
+    for(let n=0;n<8;n++){
+      const dx=Math.cos(o.angle)*k,dy=Math.sin(o.angle)*k;
+      const pos=resolveWalls(o.x+dx,o.y+dy);
+      if (Math.hypot(pos.x-o.x,pos.y-o.y) >= k*.75) return pos;
+      o.angle += Math.PI*(.55+.3*o.panicRoll());
+    }
+    o.fleeTicks=0;
+    return {x:o.x,y:o.y};
+  }
+
   function move(o, a) {
     if (o.debuffs.freeze.timer > 0) return { x: o.x, y: o.y };
     let mult = 1;
-    const onIce = o.zones ? o.zones.includes("ice") : o.zone === "ice";
-    if (onIce) mult *= o.iceArmorHp > 0 ? 0.85 : o.mastery === "ice" ? 0.65 : R.ice;
+    const onIce = o.mastery !== "ice" && o.zones.includes("ice");
+    if (onIce) mult *= o.iceArmorHp > 0 ? 0.85 : R.ice;
     else if (o.debuffs.slow.timer > 0) mult *= R.slowFactor;
     if (o.cloak > 0) mult *= 0.94;
     if (o.haste > 0) {
-      mult = onIce ? Math.max(mult, o.mastery === "ice" ? 0.68 : 0.25) : Math.min(1.42, mult * R.hasteSpeed);
+      mult = onIce ? Math.max(mult, 0.25) : Math.min(1.42, mult * R.hasteSpeed);
     }
     const k = (R.speed / 100) * mult;
+    if(o.debuffs.panic.timer) return flee(o,k);
     return resolveWalls(o.x + a.dx * k, o.y + a.dy * k);
   }
 
@@ -645,7 +696,7 @@ function game(map) {
   }
 
   function shoot(o, i, a) {
-    if (o.debuffs.freeze.timer > 0) return;
+    if (o.debuffs.freeze.timer > 0 || o.debuffs.panic.timer > 0) return;
     o.angle = a.angle;
     if (!a.fire || o.locked || o.cd) return;
 
@@ -654,10 +705,8 @@ function game(map) {
     o.cd = Math.round((R.cooldown * 100) / (o.ultFire > 0 ? R.ultFireRateMult : 1));
 
     const elements = [];
-    let elemMult = 1;
     if (o.ammo.fire > 0) {
       elements.push("fire");
-      elemMult *= mod.fireMult;
       if (o.debuffs.burn.stacks > 0) {
         o.debuffs.burn.stacks--;
         if (o.debuffs.burn.stacks === 0) o.debuffs.burn.timer = 0;
@@ -665,7 +714,6 @@ function game(map) {
     }
     if (o.ammo.ice > 0) {
       elements.push("ice");
-      elemMult *= R.iceMult;
       if (o.debuffs.frost.stacks > 0) {
         o.debuffs.frost.stacks--;
         if (o.debuffs.frost.stacks === 0) o.debuffs.frost.timer = 0;
@@ -673,19 +721,24 @@ function game(map) {
     }
     if (o.ammo.lightning > 0) {
       elements.push("lightning");
-      elemMult *= R.lightningMult;
       if (o.debuffs.shock.stacks > 0) {
         o.debuffs.shock.stacks--;
         if (o.debuffs.shock.stacks === 0) o.debuffs.shock.timer = 0;
       }
     }
-    elemMult = Math.min(2.25, elemMult);
 
     const dmgScale = getDmgScale();
     const rawBase = R.damage * (o.power ? R.powerDmg : 1);
     // Escalation scales elemental bonus damage by 1.5x every 10s!
-    const elemBonus = elements.length ? rawBase * (elemMult - 1) * dmgScale : 0;
-    const baseDmg = rawBase + elemBonus;
+    // Freeze the elemental mix and escalation at launch, not on impact.
+    function baseFor(mastery) {
+      let mult=1;
+      if(mastery!=="lava" && elements.includes("fire")) mult*=mod.fireMult;
+      if(mastery!=="ice" && elements.includes("ice")) mult*=R.iceMult;
+      if(mastery!=="storm" && elements.includes("lightning")) mult*=R.lightningMult;
+      return rawBase + rawBase*(Math.min(2.25,mult)-1)*dmgScale;
+    }
+    const baseDmg = baseFor(null);
 
     const hasElem = elements.length > 0;
     const speed =
@@ -722,6 +775,11 @@ function game(map) {
         radius: isFireBomb ? radius * 1.35 : radius,
         owner: i,
         damage: baseDmg * spreadScale * bombMult,
+        byMastery: {
+          lava: baseFor("lava") * spreadScale,
+          ice: baseFor("ice") * spreadScale * bombMult,
+          storm: baseFor("storm") * spreadScale * bombMult,
+        },
         left: R.range + (o.ricochet ? 180 : 0),
         bounces: 0,
         maxBounces,
@@ -741,7 +799,7 @@ function game(map) {
     // Unlimited range global splash ordered from nearest to farthest from the primary hit target!
     const targets = [];
     for (let k = 0; k < p.length; k++) {
-      if (k === startIdx || k === ownerIdx || p[k].hp <= 0) continue;
+      if (k === startIdx || k === ownerIdx || p[k].hp <= 0 || p[k].mastery === "storm") continue;
       targets.push({ idx: k, tank: p[k], d: distance(startTarget, p[k]) });
     }
     targets.sort((a, b) => a.d - b.d || a.tank.id - b.tank.id);
@@ -832,7 +890,7 @@ function game(map) {
           return false;
         }
 
-        let finalDmg = b.damage;
+        let finalDmg = b.byMastery?.[target.mastery] ?? b.damage;
         if (b.ricochetBuff && b.bounces > 0) {
           finalDmg *= 1 + Math.min(0.54, b.bounces * R.ricochetBonus);
         }
@@ -879,7 +937,7 @@ function game(map) {
           spawnTempZone(target.x, target.y, R.firePoolRadius, R.firePoolRadius * 0.9, "lava", R.firePoolDuration, shooter.id);
           pendingEvents.push({ type: "fireBomb", x: target.x, y: target.y, r: R.fireBombRadius });
           for (let k = 0; k < p.length; k++) {
-            if (k === b.owner || k === idx || p[k].hp <= 0) continue;
+            if (k === b.owner || k === idx || p[k].hp <= 0 || p[k].mastery === "lava") continue;
             if (distance(target, p[k]) <= R.fireBombRadius + R.radius) {
               const splashDealt = dealDamage(p[k], finalDmg * 0.85);
               applyDebuff(p[k], "burn", 1);
@@ -892,7 +950,7 @@ function game(map) {
         if (b.elements.includes("ice")) {
           applyDebuff(target, "frost", 1);
           applyDebuff(target, "slow", 1);
-          if (roll() < mod.freezeChance) {
+          if (!immune(target,"freeze") && !target.iceArmorHp && roll() < mod.freezeChance) {
             applyDebuff(target, "freeze", 1);
             pendingEvents.push({ type: "freeze", x: target.x, y: target.y });
           }
@@ -924,6 +982,7 @@ function game(map) {
       p.forEach((o, i) => {
         if (!o.mastery) {
           o.mastery = a[i]?.mastery || mList[(map.seed + o.id) % 3];
+          updateStatus(o);
           // Start with full 3 stacks + full elemental ammo of the chosen mastery!
           if (o.mastery === "lava") {
             o.debuffs.burn.stacks = R.ammoTriggerStacks;
@@ -944,7 +1003,8 @@ function game(map) {
 
     p.forEach((o, i) => {
       if (o.hp <= 0) return;
-      if (a[i].ult && totalDebuffStacks(o) >= R.ultCost && !o.ultFire && o.iceArmorHp <= 0 && !o.ultStorm) {
+      if (a[i].ult && canCast(o)) {
+        o.ultCd = R.ultCooldown[o.mastery] * 100;
         let need = R.ultCost;
         const order =
           o.mastery === "lava"
@@ -1050,9 +1110,9 @@ function game(map) {
         ]) {
           if (o.zones.includes(zName)) {
             if (o.zoneTick[zName] === 0) o.zoneTick[zName] = 20;
-            o.zoneTick[zName]--;
+            o.zoneTick[zName] -= o.mastery === zName ? 2 : 1;
             if (o.zoneTick[zName] <= 0) {
-              applyDebuff(o, dKey, 1);
+              applyDebuff(o, dKey, 1, true);
               o.zoneTick[zName] = 100;
             }
           } else {
@@ -1078,7 +1138,7 @@ function game(map) {
         let lockedTarget = null;
         let lowestHp = Infinity;
         for (let k = 0; k < p.length; k++) {
-          if (k === bl.owner || p[k].hp <= 0) continue;
+          if (k === bl.owner || p[k].hp <= 0 || p[k].mastery === "storm") continue;
           const d = distance(bl, p[k]);
           if (d <= R.stormBallLockRange && (p[k].hp < lowestHp || (p[k].hp === lowestHp && p[k].id < (lockedTarget?.id ?? 99)))) {
             lowestHp = p[k].hp;
@@ -1129,6 +1189,7 @@ function game(map) {
           const dot = ((burnDps + frostDps + shockDps) * dmgScale) / 100;
           if (dot > 0) dealDamage(o, dot);
 
+          const panicNow = o.hp > 0 && fearCheck(o);
           for (const dKey of Object.keys(o.debuffs)) {
             const d = o.debuffs[dKey];
             if (d.timer > 0) {
@@ -1149,6 +1210,13 @@ function game(map) {
             }
           }
 
+          if (!o.debuffs.burn.stacks) o.burnClock = 0;
+          if (panicNow) {
+            applyDebuff(o,"panic");
+            o.fleeTicks=0;
+            pendingEvents.push({type:"panic",id:o.id,x:o.x,y:o.y});
+          }
+          if (o.ultCd > 0) o.ultCd--;
           if (o.ultFire > 0) o.ultFire--;
           if (o.ultStorm > 0) o.ultStorm--;
           o.cd = Math.max(0, o.cd - (o.power ? R.powerRate : 1));

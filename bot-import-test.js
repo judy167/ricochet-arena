@@ -88,6 +88,26 @@ const sample = fs
       const canUse = g.view(0).me.ultReady;
       g.step([{ ult: true }, {}]);
       const armor = g.view(0).me.iceArmorHp;
+      if (g.view(0).me.ultCd !== 29.9 || RULES.panicChance !== 0.1) throw Error("stale rules");
+      const q0 = g.p[0];
+      Object.assign(q0.debuffs.burn, { timer: 450, stacks: 2 });
+      q0.panicRoll = () => 0.05;
+      for (let i = 0; i < 10; i++) g.step([{}, {}]);
+      const panicking = g.view(0).me;
+      if (panicking.panic !== 3 || !panicking.locked || !panicking.iceArmorHp)
+        throw Error("armor bypassed panic");
+      const paint = (tank) => {
+        const c = document.createElement("canvas");
+        c.width = 960;
+        c.height = 540;
+        drawDebuffBar(c.getContext("2d"), tank, 200);
+        return c.toDataURL();
+      };
+      const marker = paint(panicking);
+      panicking.debuffs.panic.timer = 0;
+      if (paint(panicking) === marker) throw Error("missing panic badge");
+      g.step([{ fire: true, dx: -1, ult: true }, {}]);
+      if (g.view(0).me.shots || g.view(0).me.panic !== 2.9) throw Error("script bypassed panic");
       for (const count of [11, 21, 31, 51]) {
         const q = series([0, 2, 3], count);
         for (let i = 0; i < count - 1; i++) q.end(ids[i % 2]);

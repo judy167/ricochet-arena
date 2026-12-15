@@ -7,6 +7,11 @@ function decide(s, m) {
     sin = Math.sin,
     min = Math.min,
     max = Math.max;
+  const mastery = "lava";
+  if (me.panic > 0) {
+    m.escT = m.stuckT = m.dx = m.dy = 0; m.lx = null;
+    return {dx:0,dy:0,angle:me.angle,fire:false,ult:false,mastery};
+  }
   m.t = (m.t || 0) + 1;
 
   const clearPt = (x, y, r) => {
@@ -40,11 +45,33 @@ function decide(s, m) {
         if ((x-ax-t*u)**2+(y-ay-t*v)**2 <= 256) {hit=true;break;}
         if ((ay>y)!==(p[i][1]>y) && x<ax+(y-ay)*u/v) hit=!hit;
       }
-      if (hit && me.mastery!==z.type) return z.type;
+      if (hit && mastery!==z.type) return z.type;
       if (hit) found=z.type;
     }
     return found;
   };
+
+  // 用真实边界找最近的安全入口，避开重叠异系及即将消失的地形。
+  const onIce = mastery !== "ice" && me.zones?.includes("ice");
+  const stack = me.debuffs?.["burn"]?.stacks ?? 0;
+  const preparing = me.ultCd <= 3 && me.ultStacks < 5 && !me.iceArmorHp;
+  const refill = (me.ammo?.["fire"] || 0) < 1.5 && (me.ammoCd?.["fire"] || 0) < 2 && stack < 3;
+  const need = preparing || refill;
+  let inlet = null;
+  if (need) for (const z of zones) {
+    if (z.type !== mastery) continue;
+    const x0 = z.cx ?? z.x+z.w/2, y0 = z.cy ?? z.y+z.h/2;
+    const consider = (x,y) => {
+      const d = hypot(x-me.x,y-me.y);
+      if (d >= (inlet?.d ?? 265) || (z.ttl != null && z.ttl < d/1.5+25)) return;
+      if (clearPt(x,y,17) && zoneAt(x,y) === mastery) inlet = {x,y,d};
+    };
+    if (zoneAt(me.x,me.y) === mastery) consider(me.x,me.y);
+    consider(x0,y0);
+    for (let i=0;i<(z.poly?.length||0);i+=4) {
+      const [x,y]=z.poly[i];consider(x*.92+x0*.08,y*.92+y0*.08);
+    }
+  }
 
   const maxHp = s.rules?.hp || 200;
 
@@ -52,7 +79,7 @@ function decide(s, m) {
   const moved = m.lx != null ? hypot(me.x - m.lx, me.y - m.ly) : 10;
   m.lx = me.x;
   m.ly = me.y;
-  if (moved < 2.2 && me.zone !== "ice" && !(me.debuffs?.freeze?.timer > 0)) {
+  if (moved < 2.2 && !onIce && !(me.debuffs?.freeze?.timer > 0)) {
     m.stuckT = (m.stuckT || 0) + 1;
     if (m.stuckT >= 3) {
       let bestA = atan2(H / 2 - me.y, W / 2 - me.x),
@@ -77,7 +104,7 @@ function decide(s, m) {
   }
 
   if (!foes || !foes.length) {
-    const goal = items[0] || { x: W / 2, y: H / 2 };
+    const goal = inlet || items[0] || { x: W / 2, y: H / 2 };
     let bestA = atan2(goal.y - me.y, goal.x - me.x), bestS = -1e9;
     for (let k = 0; k < 16; k++) {
       const a = (k * Math.PI * 2) / 16, ux = cos(a), uy = sin(a);
@@ -85,7 +112,8 @@ function decide(s, m) {
       if (!clearPt(nx, ny, 17.5)) continue;
       let sc = (hypot(goal.x - me.x, goal.y - me.y) - hypot(goal.x - nx, goal.y - ny)) * 2;
       if (!clearPt(me.x + ux * 48, me.y + uy * 48, 17.5)) sc -= 35;
-      if (zoneAt(nx, ny)) sc -= 90;
+      const ground = zoneAt(nx,ny);
+      if (ground) sc += ground === mastery ? (need ? 50 : 5) : -140;
       sc += (ux * (m.dx || 0) + uy * (m.dy || 0)) * 12;
       if (sc > bestS) { bestS = sc; bestA = a; }
     }
@@ -98,8 +126,9 @@ function decide(s, m) {
   for (const f of foes) {
     const d = hypot(f.x - me.x, f.y - me.y);
     const sc = (maxHp - f.hp) * 0.5 * 2.5 - d * 0.45 + (hasLOS(me.x, me.y, f.x, f.y) ? 75 : 0);
-    if (sc > bestTScore) {
-      bestTScore = sc;
+    const priority = sc + (f.panic > 0 ? 55 : 0) - (f.mastery === mastery ? 32 : 0);
+    if (priority > bestTScore) {
+      bestTScore = priority;
       target = f;
     }
   }
@@ -131,13 +160,15 @@ function decide(s, m) {
         bestIt = it;
       }
     }
-    if (bestIt && bestItScore > 42) {
+    if (inlet && bestItScore < 155 && dFoe > 145 && target.hp > 38) {
+      gx = inlet.x; gy = inlet.y;
+    } else if (bestIt && bestItScore > 42) {
       gx = bestIt.x;
       gy = bestIt.y;
     }
   }
 
-  const spd = (me.zone === "ice" ? 15 : 150) * (me.haste > 0 ? 1.35 : 1);
+  const spd = onIce ? (me.haste ? 37.5 : 15) : 150 * (me.haste ? 1.35 : 1) * (me.cloak ? .94 : 1) * (me.debuffs?.slow?.timer ? .76 : 1);
   const flankDir = Math.floor(m.t / 32) % 2 ? 1 : -1;
   const hasSight = hasLOS(me.x, me.y, target.x, target.y);
   const idealD = max(130, (foes.length >= 3 ? (me.cloak > 0 ? 125 : 240) : (me.cloak > 0 ? 115 : 220)) - (s.escalation || 0) * 14);
@@ -163,7 +194,7 @@ function decide(s, m) {
 
     for (let bi = 0; bi < balls.length; bi++) {
       const b = balls[bi];
-      if (b.mine && b.bounces === 0) continue;
+      if (b.mine) continue;
       const rx = nx1 - b.x,
         ry = ny1 - b.y;
       const rvx = ux * spd - b.vx,
@@ -186,8 +217,7 @@ function decide(s, m) {
     const zt = zoneAt(nx1, ny1);
     const esc = s.dmgScale || 1;
     // 隐身期间绝对避开扣血地形以免破隐
-    const wantFire = !chasingBackstab && (me.ammo?.fire || 0) <= 0 && (me.ammoCd?.fire || 0) <= 0;
-    if (zt === "lava") sc += wantFire ? 32 : 4;
+    if (zt === "lava") sc += need && !chasingBackstab ? 76 : 6;
     else if (zt === "ice") sc -= (chasingBackstab ? 260 : 125) * esc;
     else if (zt === "storm") sc -= (chasingBackstab ? 220 : 95) * esc;
 
@@ -213,11 +243,11 @@ function decide(s, m) {
   if (m.escT > 0) m.escT--;
 
   const hasElem = (me.ammo?.fire || 0) > 0 || (me.ammo?.ice || 0) > 0 || (me.ammo?.lightning || 0) > 0;
-  const bSpd = (me.vamp > 0 ? 460 : 400) * (hasElem ? 1.5 : 1);
+  const bSpd = (me.vamp > 0 ? 460 : 400) * (hasElem ? 1.5 : 1) * (me.ultFire ? s.rules.ultFireSpeedMult : 1);
   let px = target.x,
     py = target.y;
   for (let k = 0; k < 2; k++) {
-    const tLead = min(0.7, hypot(px - me.x, py - me.y) / bSpd);
+    const tLead = min(target.panic > 0 ? 0.18 : 0.7, hypot(px - me.x, py - me.y) / bSpd);
     px = max(20, min(W - 20, target.x + target.vx * tLead));
     py = max(20, min(H - 20, target.y + target.vy * tLead));
   }
@@ -259,6 +289,9 @@ function decide(s, m) {
 
   m.dx = bdx;
   m.dy = bdy;
-  const ult = Boolean(me.ultReady && (target && (hypot(target.x - me.x, target.y - me.y) < 390 || me.hp < 120)));
+  const ult = Boolean(me.ultReady && !me.ultCd && (fire || (!chasingBackstab && hasSight && dFoe < 305)));
+  // 距大招仅差一层时留弹；近战、收割和隐身出手优先。
+  if (preparing && me.ultStacks === 4 && me.zones?.includes(mastery) &&
+      me.ammo?.["fire"] && dFoe > 175 && target.hp > 46 && !me.cloak && !me.ultFire) fire = false;
   return { dx: bdx, dy: bdy, angle: aim, fire, mastery: "lava", ult };
 }

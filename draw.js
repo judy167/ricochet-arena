@@ -25,7 +25,9 @@ const ARENA_SKINS = [
   { name: "翡翠雷达", bg: "#0e1f1b", tile: "rgba(145,245,210,", grid: "#5bf2bd28", accent: "#4de8a8", wallA: "#34594e", wallB: "#84baa7", trim: "#7cff9b" },
 ];
 
+const MASTERY_STACK = {lava:"burn", ice:"frost", storm:"shock"};
 const DEBUFF_STYLE = {
+  panic: { color: "#ffb86e", bg: "#4e1a14", icon: "ghost", stackable: false },
   burn: { color: "#ff6b35", bg: "#3a1409", icon: "flame", stackable: true },
   frost: { color: "#5cd6ff", bg: "#0b2738", icon: "snowflake", stackable: true },
   shock: { color: "#c084fc", bg: "#24113d", icon: "bolt", stackable: true },
@@ -391,6 +393,9 @@ function effects(prev, now) {
       addRing(ev.x, ev.y, "#5cff9d", 32, 280, 2.6);
       addPopup(ev.x, ev.y - 22, `+${ev.amount}`, "#5cff9d");
       sound.play("heal");
+    } else if (ev.type === "panic") {
+      addPopup(ev.x, ev.y - 24, "恐慌！", "#ffba70");
+      addRing(ev.x, ev.y, "#ff935b", 35, 300, 2.6);
     } else if (ev.type === "freeze") {
       particles(ev.x, ev.y, "#9befff", 18, 38);
       addRing(ev.x, ev.y, "#a5f3fc", 40, 340, 3.2);
@@ -510,7 +515,7 @@ function drawLightningBolt(c, x1, y1, x2, y2, alpha) {
 function drawDebuffBar(c, o, barTop) {
   if (!o.debuffs) return;
   const active = [];
-  for (const key of ["burn", "frost", "shock", "slow", "freeze", "paralyze"]) {
+  for (const key of ["panic", "burn", "frost", "shock", "slow", "freeze", "paralyze"]) {
     const d = o.debuffs[key];
     if (d && d.timer > 0) active.push({ key, ...d });
   }
@@ -525,6 +530,7 @@ function drawDebuffBar(c, o, barTop) {
   for (let idx = 0; idx < active.length; idx++) {
     const d = active[idx];
     const st = DEBUFF_STYLE[d.key];
+    const charge = d.key === MASTERY_STACK[o.mastery];
     const cx = startX + idx * gap;
     const ratio = Math.max(0, Math.min(1, d.timer / d.max));
 
@@ -544,8 +550,8 @@ function drawDebuffBar(c, o, barTop) {
 
     const bx = cx + 6.8,
       by = cy + 6.5;
-    circle(c, bx, by, 5, "#090f15");
-    circle(c, bx, by, 5, st.color, 1.2);
+    circle(c, bx, by, 5, charge ? "#0b543d" : "#090f15");
+    circle(c, bx, by, 5, charge ? "#71ffd0" : st.color, 1.2);
     if (st.stackable) {
       c.fillStyle = "#ffffff";
       c.font = "bold 7.6px sans-serif";
@@ -686,7 +692,10 @@ function drawBodyBuffsAndDebuffs(c, o, now) {
     c.restore();
   }
 
-  if (o.debuffs?.burn?.stacks > 0) {
+  if (o.panic > 0) {
+    circle(c, 0, 0, 23, "#ff975c", 2.8, -Math.PI/2, tau*o.panic/RULES.panicDuration);
+  }
+  if (o.mastery !== "lava" && o.debuffs?.burn?.stacks > 0) {
     const n = Math.min(6, o.debuffs.burn.stacks + 2);
     for (let k = 0; k < n; k++) {
       const a = spin * 2 + (k * tau) / n;
@@ -696,11 +705,11 @@ function drawBodyBuffsAndDebuffs(c, o, now) {
     }
   }
 
-  if (o.debuffs?.frost?.stacks > 0) {
+  if (o.mastery !== "ice" && o.debuffs?.frost?.stacks > 0) {
     circle(c, 0, 0, 20, "#63dcff77", 2.4);
   }
 
-  if (o.debuffs?.shock?.stacks > 0 || o.debuffs?.paralyze?.timer > 0) {
+  if (o.mastery !== "storm" && (o.debuffs?.shock?.stacks > 0 || o.debuffs?.paralyze?.timer > 0)) {
     c.strokeStyle = "#e6b8ff";
     c.lineWidth = 2;
     for (let k = 0; k < 3; k++) {
@@ -842,6 +851,11 @@ function draw(map, f, now = performance.now()) {
       const mCol = o.mastery === "lava" ? "#ff7a3c" : o.mastery === "ice" ? "#6be7ff" : "#ffe166";
       circle(c, left - 4.5, top + 3.4, 3.2, "#070c12");
       circle(c, left - 4.5, top + 3.4, 2.1, mCol);
+      if (o.ultCd > 0 || o.ultReady) {
+        const fraction = o.ultReady ? 1 : 1 - o.ultCd / RULES.ultCooldown[o.mastery];
+        rect(c, left, top + 7, 40, 2, "#051018");
+        rect(c, left, top + 7, 40 * fraction, 2, o.ultReady ? "#fff5b4" : mCol);
+      }
     }
     const hpNum = String(Math.ceil(Math.max(0, hp)));
     const armorTxt = o.iceArmorHp > 0 ? `+${Math.ceil(o.iceArmorHp)}` : "";

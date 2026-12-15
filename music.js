@@ -64,11 +64,11 @@ function scorePlayer(ctx,mix,noise) {
       if(i===8 || (reply && i===13)) playNote(t,freq(root+(i===8?0:7)),d*5,.067,"triangle");
       if(s.rhythm.includes(i)) {
         const k=s.rhythm.indexOf(i);
-        playNote(t,freq(root+s.arp[(bar+k)%4]),d*4,.042,"pluck",.009,-.32);
+        playNote(t,freq(root+s.arp[(bar+k)%4]),d*4,.054,"pluck",.009,-.32);
       }
       if(i===0 || i===8 || (i===14 && bar%2)){
         const n=s.notes[(bar*2+(i?1:0))%16];
-        playNote(t,freq(s.root+n+(reply?0:12)),d*(i===14?3:10),.056,s.voice,.017,.27);
+        playNote(t,freq(s.root+n+(reply?0:12)),d*(i===14?3:10),.080,s.voice,.017,.27);
       }
       if(s.beat.includes(i)) playNote(t,130,.32,.115,"kick");
       if(i%4===2 && index!==2) playNote(t,0,.091,.024,"hat",.002,-.25);
@@ -89,7 +89,7 @@ function scorePlayer(ctx,mix,noise) {
       if(!active) {stop();return;}
       if(bus || !scores[id]) return;
       bus=ctx.createGain();bus.connect(mix);
-      bus.gain.value=0;bus.gain.setTargetAtTime(1,ctx.currentTime,.12);
+      bus.gain.value=0;bus.gain.setTargetAtTime([1.08,.87,1,.90,1.07,1.06][id],ctx.currentTime,.12);
       echo=ctx.createDelay(1);
       echo.delayTime.value=45/scores[id].bpm;
       const wet=ctx.createGain();wet.gain.value=.22;
