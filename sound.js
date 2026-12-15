@@ -1,26 +1,29 @@
 // One local, gesture-activated mix. Limit repeated sounds at high playback rates.
 const sound = (() => {
-  let ctx,
-    mix,
-    effects,
-    noise,
-    player,
-    volume = .5,
-    lastVolume = .5;
-  const maxGain = .28 * 3;
-  function setVolume(v) {
-    if (!Number.isFinite(v)) return;
-    volume = Math.min(1,Math.max(0,v));
-    if(volume) lastVolume=volume;
-    if(mix) mix.gain.setTargetAtTime(volume*maxGain,ctx.currentTime,.012);
+  let ctx, effects, noise, player;
+  const channels = {
+    music: { volume: .5, previous: .5, trim: .415 },
+    effects: { volume: .5, previous: .5, trim: .50 },
+  };
+  function setVolume(key, value) {
+    const channel = channels[key];
+    if (!channel || !Number.isFinite(value)) return;
+    channel.volume = Math.min(1, Math.max(0,value));
+    if (channel.volume) channel.previous = channel.volume;
+    if (channel.node) {
+      const gain = channel.node.gain, t = ctx.currentTime;
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(gain.value, t);
+      gain.linearRampToValueAtTime(channel.volume * channel.trim, t + .018);
+    }
   }
   const next = new Map();
   function enable() {
     try {
       if (!ctx) {
         ctx = new AudioContext();
-        mix = ctx.createGain();
-        mix.gain.value = volume * maxGain;
+        const mix = ctx.createGain();
+        mix.gain.value = .28 * 3;
         // Preserve the master gain and soften only near-clipping peaks.
         const limiter=ctx.createDynamicsCompressor();
         limiter.threshold.value=-5;
@@ -32,14 +35,13 @@ const sound = (() => {
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.5), ctx.sampleRate);
         const wave = noise.getChannelData(0);
         for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1;
-        // Separate buses preserve the slider and stop dense hits masking the score.
-        const music = ctx.createGain();
-        music.gain.value = 3.5;
-        music.connect(mix);
-        effects = ctx.createGain();
-        effects.gain.value = 0.31;
-        effects.connect(mix);
-        player=scorePlayer(ctx,music,noise);
+        for (const channel of Object.values(channels)) {
+          channel.node = ctx.createGain();
+          channel.node.gain.value = channel.volume * channel.trim;
+          channel.node.connect(mix);
+        }
+        effects = channels.effects.node;
+        player = scorePlayer(ctx, channels.music.node);
       }
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
     } catch {
@@ -72,7 +74,7 @@ const sound = (() => {
     src.stop(t + len);
   }
   function play(kind) {
-    if (!volume || !ctx || ctx.state !== "running" || ctx.currentTime < (next.get(kind) || 0)) return;
+    if (!channels.effects.volume || !ctx || ctx.state !== "running" || ctx.currentTime < (next.get(kind) || 0)) return;
     next.set(kind, ctx.currentTime + (kind === "bounce" ? 0.14 : kind === "hit" ? 0.115 : 0.085));
     switch (kind) {
       case "shot":
@@ -129,14 +131,12 @@ const sound = (() => {
       return ctx;
     },
     setVolume,
-    get volume(){ return volume; },
-    get gain(){ return mix?.gain.value ?? volume*maxGain; },
-    get muted(){ return volume===0; },
-    get track(){ return player?.track; },
-    music(id,active){ player?.select(id,active); },
-    toggle() {
-      setVolume(volume ? 0 : lastVolume);
-      if (volume) enable();
+    volume(key) { return channels[key].volume; },
+    get track() { return player?.track; },
+    music(id, active) { return player?.select(id, active); },
+    toggle(key) {
+      const channel = channels[key];
+      setVolume(key, channel.volume ? 0 : channel.previous);
     },
   };
 })();

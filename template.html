@@ -95,17 +95,6 @@
       height: 44px;
       filter: drop-shadow(0 3px 8px #000a);
     }
-    .badgeTitle {
-      font-size: 10.5px;
-      font-weight: 850;
-      letter-spacing: 0.1em;
-      padding: 2px 8px;
-      border-radius: 99px;
-      background: linear-gradient(135deg, #ffcf4a2a, #ff8f3a22);
-      color: var(--gold);
-      border: 1px solid #ffcf4a55;
-      transform: skew(5deg);
-    }
     h2 {
       font-size: 19px;
     }
@@ -324,23 +313,6 @@
       position: relative;
       padding: 0 2px;
     }
-    .metaBar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      min-height: 28px;
-      padding: 2px 4px 0;
-      flex-wrap: wrap;
-    }
-    .metaBar #round {
-      position: static;
-      transform: none;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #b7cadb;
-      letter-spacing: 0.02em;
-    }
     .label {
       min-width: 0;
       max-width: 47%;
@@ -445,19 +417,17 @@
       text-decoration: line-through;
     }
     #round {
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      font-weight: 700;
-      color: #b7c6d4;
-      white-space: nowrap;
-      font-size: 12.5px;
-      padding: 5px 14px;
-      border-radius: 99px;
-      background: #101822dc;
-      border: 1px solid #2b3c4d;
-      box-shadow: 0 4px 14px #0004;
+      display:flex; align-items:center; justify-content:center; gap:16px; font-size:17px; min-width:0;
+      white-space:nowrap;
     }
+    #round .counter {font-size:15px;color:#aabccd;display:flex;align-items:baseline;gap:6px;font-weight:650}
+    #round .counter strong {font-size:24px;line-height:1.1;color:var(--gold);font-weight:850}
+    #round .counter i {font-style:normal;color:#65768a}
+    #round .mapName {font-weight:700;letter-spacing:.04em}
+    #round .counter + .mapName {padding-left:16px;border-left:1px solid #344354}
+    #round .boost {display:flex;align-items:center;gap:6px;color:#a8bace;font-size:14px;font-weight:600}
+    #round .boost svg {width:18px;height:18px;color:var(--element)}
+    #round .boost b {color:var(--element);font-weight:650}
     footer {
       margin-top: 8px;
       gap: 10px;
@@ -500,19 +470,6 @@
     option {
       background: var(--deck);
     }
-    #pause {
-      display: none;
-      min-width: 104px;
-    }
-    body.running #pause {
-      display: flex;
-    }
-    body.running #edit,
-    body.running #start,
-    body.running #counts,
-    body.running #seedBox {
-      display: none;
-    }
     .seedBox {
       display: flex;
       align-items: center;
@@ -534,25 +491,6 @@
     .seedBox input::placeholder {
       color: #6b889c;
       font-family: inherit;
-    }
-    #seedTag {
-      display: none;
-      margin-left: auto;
-      padding: 2px 8px;
-      border-radius: 99px;
-      border: 1px solid #2a455a;
-      background: #0d1a24cc;
-      color: #9dc0d6;
-      font-size: 11px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      cursor: pointer;
-    }
-    #seedTag:hover {
-      border-color: var(--accent);
-      color: var(--white);
-    }
-    body.running footer {
-      justify-content: center;
     }
     dialog {
       padding: clamp(14px, 2.4vw, 26px);
@@ -671,9 +609,6 @@
       h1 {
         font-size: 18px;
       }
-      .badgeTitle {
-        display: none;
-      }
       .hud {
         height: 42px;
       }
@@ -691,13 +626,6 @@
       .label i {
         width: 10px;
         height: 8px;
-      }
-      #round {
-        font-size: 10.5px;
-        padding: 2px 8px;
-        max-width: 44%;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
       .group button {
         padding: 0 8px;
@@ -732,92 +660,158 @@
       }
     }
     main {
-      width:min(calc(100vw - 2 * var(--gap)), max(310px,calc((100dvh - 259px)*16/9)),1680px);
       padding:6px 0;
       container-type:inline-size;
     }
     h1 {white-space:nowrap}
-    .badgeTitle {display:none}
-    .mixer {
-      display:flex; align-items:center; background:var(--deck);
-      border:1px solid var(--edge); border-radius:11px; padding-right:12px;
+    .actions {display:flex;align-items:center;gap:6px}
+    .actions [aria-expanded="true"] {border-color:#e4bd61;color:var(--gold)}
+    #settingsPanel {
+      position:absolute; right:0; top:100%; z-index:30;
+      display:grid; align-items:center; grid-template-columns:28px 124px 38px;
+      gap:0 9px; padding:5px 8px; border-radius:12px;
+      border:1px solid var(--edge-hi); background:#111b27;
+      box-shadow:0 6px 18px #0005;
     }
-    #sound { background:none; border:0; box-shadow:none; height:36px }
-    #volume {accent-color:var(--gold); width:90px; margin:0; cursor:pointer; height:28px}
-    #seedTag {height:25px; min-width:0; max-width:42%; overflow:hidden; justify-content:start; display:block}
-    #round {overflow:hidden; text-overflow:ellipsis; min-width:0}
-    .metaBar {flex-wrap:nowrap}
-    .labelInfo {min-width:0; flex:1}
+    #settingsPanel button {
+      width:28px; height:28px; padding:0; border:0; border-radius:6px;
+      background:none; box-shadow:none; color:#c6d4e3;
+    }
+    #settingsPanel button:hover {color:var(--gold);background:var(--deck-hover)}
+    #settingsPanel button svg {width:18px;height:18px}
+    #settingsPanel button[aria-pressed="true"] {color:#8090a4}
+    #settingsPanel #fullscreen {
+      grid-column:3; grid-row:1/3; width:38px; height:34px;
+      border-left:1px solid var(--edge-hi); border-radius:0; padding-left:8px;
+    }
+    #settingsPanel input {
+      appearance:none; width:100%; height:28px; margin:0;
+      background:linear-gradient(to right,var(--gold) var(--level),#364657 var(--level)) center/100% 3px no-repeat;
+      cursor:pointer; border-radius:6px; accent-color:var(--gold);
+    }
+    #settingsPanel input::-webkit-slider-thumb {
+      appearance:none; width:11px; height:11px; border-radius:50%; background:var(--gold);
+    }
+    #settingsPanel input::-moz-range-thumb {
+      width:11px; height:11px; border:0; border-radius:50%; background:var(--gold);
+    }
+    main {--reserved:230px;width:min(calc(100vw - 2 * var(--gap)),max(304px,calc((100dvh - var(--reserved))*16/9)),1680px)}
+    body.running main {--reserved:180px}
+    header {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+    h1 {justify-self:start}
+    .actions {justify-self:end;--button:40px}
+    .actions > button, .actions .speed {
+      width:var(--button);height:var(--button);padding:0;min-width:0;flex:none;
+      border-radius:11px;display:grid;place-items:center;color:var(--white);
+    }
+    .actions .speed {font-size:14px;font-weight:750;letter-spacing:-.02em}
+    .speed select {cursor:pointer;appearance:none;position:absolute;inset:0;width:100%;opacity:0;padding:0}
+    .speed:focus-within {outline:2px solid var(--gold);outline-offset:2px}
+    #pause[aria-pressed=true] {color:var(--gold)}
+    #guidePop {max-height:calc(100dvh - 76px);overflow:auto}
+    #settingsPanel {top:calc(100% + 2px)}
+    #settingsPanel.above {top:auto;bottom:calc(100% + 2px)}
+    @media (min-height:621px) {
+      @container (min-width:740px) {
+        #settingsPanel:not(.above) {right:50%; transform:translateX(50%); top:calc(100% + 5px); padding:2px 8px}
+        #settingsPanel:not(.above) :is(input,button) {height:21px}
+        html:is(:fullscreen,.theater) #settingsPanel:not(.above) {top:100%; padding:0 8px}
+        html:is(:fullscreen,.theater) #settingsPanel:not(.above) :is(input,button) {height:19px}
+      }
+    }
+    @media (max-height:620px) and (min-width:540px) {
+      #settingsPanel {grid-template-columns:24px 70px 32px;gap:0 5px;padding:4px}
+      #settingsPanel #fullscreen {width:32px}
+    }
+    #settingsPanel input:focus-visible {outline:0}
+    #settingsPanel input:focus-visible::-webkit-slider-thumb {box-shadow:0 0 0 3px #ffcf4a44}
+    .labelInfo {min-width:0;flex:1}
     .label {min-width:15%}
-    #guidePop {max-height:calc(100dvh - 68px); overflow:auto}
-    html:is(:fullscreen,.theater) main { width:min(calc(100vw - 16px),max(310px,calc((100dvh - 211px)*16/9))) }
-    html:is(:fullscreen,.theater) :is(header,.hud) {height:42px}
-    html:is(:fullscreen,.theater) header {margin-bottom:0}
-    html:is(:fullscreen,.theater) footer {margin-top:3px}
-    html:is(:fullscreen,.theater) main {padding:2px 0}
-    @container (max-width:785px) {
-      .group button {padding:0 7px; font-size:13px}
-      .primary {min-width:105px; padding:0 8px}
+    footer {justify-content:flex-end}
+    #counts {margin-right:auto}
+    body.running footer {display:none}
+    html:is(:fullscreen,.theater) main {--reserved:190px;padding:3px 0}
+    html:is(:fullscreen,.theater) body.running main {--reserved:140px}
+    html:is(:fullscreen,.theater) .hud {height:40px}
+    html:is(:fullscreen,.theater) header {margin-bottom:0;height:46px}
+    @container (max-width:830px) {
+      .actions {--button:36px;gap:5px}
+      h1 {font-size:18px;gap:5px}
+      h1 canvas {width:34px;height:34px}
+      #round {font-size:15px;gap:10px}
+      #round .counter {font-size:13px;gap:4px}
+      #round .counter strong {font-size:20px}
+      #round .counter + .mapName {padding-left:10px}
+      #round .boost {font-size:12.5px;gap:4px}
+      .group button {padding:0 7px;font-size:13px}
+      .primary {min-width:105px;padding:0 8px}
+      .primary svg {display:none}
       footer {gap:6px}
-      .speed {padding:0 5px}
-      .speed svg, .primary svg {display:none}
-      .seedBox {min-width:0; flex:1}
-      .seedBox input {min-width:0; width:100%}
+      .seedBox {min-width:0;max-width:145px;flex:1}
+      .seedBox input {width:100%;min-width:0}
+      #edit {font-size:13px;padding:0 9px}
     }
-    @container (max-width:590px) {
-      h1 {font-size:17px; gap:4px}
-      h1 canvas {width:32px;height:32px}
-      #edit {font-size:0; gap:0; padding:0; width:36px}
-      #volume {width:64px}
-      #sound,.actions button {width:34px;height:36px}
-      .mixer {padding-right:8px}
-      .metaBar #round {max-width:72%}
-      #seedTag {max-width:30%}
-      .label {gap:4px; min-width:29%}
+    @container (max-width:680px) {
+      header,html:is(:fullscreen,.theater) header {
+        grid-template-columns:1fr auto;height:auto;row-gap:12px;margin:0 0 8px;
+      }
+      #round {grid-column:1/-1;grid-row:2;font-size:14px;gap:8px}
+      #round .counter {font-size:12px}
+      #round .counter strong {font-size:18px}
+      #round .counter + .mapName {padding-left:8px}
+      #round .boost {font-size:12px}
+      #round .boost svg {width:15px;height:15px}
+      #guidePop {max-width:100%;top:100%}
+      .label {gap:4px;min-width:29%}
       .ammoTags em:not(:first-child) {display:none}
-      footer {display:grid;grid-template-columns:auto 1fr auto}
-      #counts {grid-column:1 / 3;justify-content:space-around}
-      #seedBox {grid-column:1 / 3; grid-row:2}
-      #start {grid-row:2;grid-column:3}
-      .speed {justify-self:stretch}
-      body.running footer {display:flex}
-      #guidePop {max-width:100%}
+      footer {display:grid;grid-template-columns:minmax(0,1fr) auto}
+      #counts {margin:0;justify-content:space-around}
+      #edit {grid-column:2;grid-row:1}
+      #seedBox {width:100%;max-width:none}
+      #start {grid-column:2;grid-row:2}
     }
-    @container (max-width:359px) {
-      h1 canvas {display:none}
-      #volume {width:51px}
-      .group button {padding:0 5px}
+    @container (max-width:365px) {
+      h1 canvas {width:28px;height:28px}
+      h1 {font-size:16px}
+      .actions {--button:32px;gap:4px}
+      .actions .speed {font-size:12px}
+      .group button {padding:0 4px;font-size:12px}
+      #round {gap:6px;font-size:13px}
+      #round .counter + .mapName {padding-left:6px}
+      #round .boost {font-size:11px;gap:3px}
+      #round .counter {font-size:11px;gap:2px}
       #start {min-width:92px}
     }
     @media (max-height:620px) and (min-width:540px) {
-      html body main,html:is(:fullscreen,.theater) main {
-        width:min(100vw,calc((100dvh - 84px)*16/9 + 250px));
-        display:grid;grid-template-columns:112px minmax(0,1fr) 112px;
-        gap:0 8px; align-items:center; padding:0 4px;
-      }
-      main header,html:is(:fullscreen,.theater) main header {
-        grid-column:1; grid-row:1 / 5; height:auto; flex-direction:column; margin:0;
-      }
+      html body main,html:is(:fullscreen,.theater) main {width:calc(100vw - 16px);padding:0;--reserved:150px}
+      html body.running main,html:is(:fullscreen,.theater) body.running main {--reserved:110px}
+      main #stage,main .hud {width:min(100%,calc((100dvh - var(--reserved))*16/9));margin:auto}
+      main header,html:is(:fullscreen,.theater) main header {height:44px;grid-template-columns:1fr auto 1fr;gap:4px;margin:0}
       h1 {font-size:16px}
-      h1 canvas, .ammoTags {display:none}
-      .actions, main footer, body.running main footer {display:flex;flex-direction:column; align-items:center}
-      #edit,#start,.speed,#pause,.seedBox {width:106px; min-width:0; padding:0 4px; font-size:13px}
-      .actions .square {height:33px}
-      #volume {width:57px}
-      #edit svg, #start svg {display:none}
-      .metaBar {grid-column:2;grid-row:1;min-height:20px;padding:0}
-      .metaBar #round,#seedTag {font-size:10px;padding:1px 6px;height:19px}
-      #north {grid-column:2;grid-row:2}
-      #stage {grid-column:2;grid-row:3}
-      #south {grid-column:2;grid-row:4}
+      h1 canvas {width:30px;height:30px}
+      .actions {--button:32px;gap:4px}
+      #round {grid-row:auto;grid-column:auto;font-size:13px;gap:7px}
+      #round .boost {font-size:11px}
+      #round .counter {font-size:12px;gap:3px}
+      #round .counter strong {font-size:17px}
+      #round .counter + .mapName {padding-left:7px}
+      #round .boost svg {width:14px;height:14px}
       main .hud,html:is(:fullscreen,.theater) main .hud {height:28px}
       .label {padding:1px 5px}
       .labelTop > span:first-child,.label b {font-size:11px}
       .labelInfo {gap:1px}
-      main footer {grid-column:3;grid-row:1/5}
-      #counts {display:grid;grid-template-columns:1fr 1fr}
-      #counts button {font-size:12px;padding:0 6px}
-      #guidePop {top:0;left:0;right:auto;max-width:80vw;max-height:70dvh}
+      .ammoTags,#edit svg,#start svg {display:none}
+      main footer {display:flex;margin-top:2px;gap:6px}
+      #edit,#start,#seedBox {min-width:0;width:auto;height:32px;font-size:12px}
+      #seedBox {flex:1}
+      #counts {margin-right:auto}
+      #counts button {font-size:12px;height:24px;padding:0 5px}
+    }
+    @media (max-height:620px) and (min-width:540px) and (max-width:610px) {
+      h1 {font-size:0}
+      #round {gap:5px;font-size:12px}
+      .actions {--button:28px;gap:3px}
+      .actions .speed {font-size:11px}
     }
   </style>
   <body>
@@ -825,22 +819,34 @@
       <header>
         <h1>
           <canvas id="mark" width="100" height="100" aria-hidden="true"></canvas>坦克大战
-          <span class="badgeTitle">REFORGED</span>
         </h1>
-        <div class="actions" style="display: flex; gap: 6px">
-          <button id="guideBtn" class="square" aria-label="规则说明" aria-pressed="false"></button>
-          <div class="mixer">
-            <button id="sound" class="square" aria-label="静音"></button>
-            <input type="range" id="volume" min="0" max="100" value="50" aria-label="总音量">
-          </div>
-          <button id="fullscreen" class="square" aria-label="全屏"></button>
-          <button id="edit" aria-label="导入选手">导入选手</button>
+        <div id="round"></div>
+        <div class="actions">
+          <label class="speed" title="比赛速度">
+            <span id="speedText" aria-hidden="true">1×</span>
+            <select id="speed" aria-label="比赛速度">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+              <option value="8">8×</option>
+            </select>
+          </label>
+          <button id="pause" class="square" aria-pressed="false" disabled></button>
+          <button id="guideBtn" class="square" title="规则说明" aria-label="规则说明" aria-controls="guidePop" aria-expanded="false"></button>
+          <button id="settingsBtn" class="square" title="设置" aria-label="设置" aria-controls="settingsPanel" aria-expanded="false"></button>
+          <section id="settingsPanel" aria-label="设置" hidden>
+            <button id="musicMute" aria-label="静音背景音乐"></button>
+            <input type="range" id="musicVolume" aria-label="背景音乐" min="0" max="100" value="50">
+            <button id="effectsMute" aria-label="静音音效"></button>
+            <input type="range" id="effectsVolume" aria-label="音效" min="0" max="100" value="50">
+            <button id="fullscreen" aria-label="全屏"></button>
+          </section>
         </div>
         <div id="guidePop" hidden>
           <div id="guideList"></div>
         </div>
       </header>
-      <div class="metaBar"><span id="round"></span><button id="seedTag" type="button" title="点击复制本局/系列赛裁判种子"></button></div>
       <div class="hud" id="north"></div>
       <div id="stage">
         <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地"></canvas>
@@ -856,16 +862,8 @@
           ><button data-count="51" aria-pressed="false">51 局</button>
         </div>
         <label class="seedBox" id="seedBox" title="输入自定义裁判种子/赛盐可完全复现整组系列赛；留空则每局真随机"><input id="seedInput" type="text" maxlength="32" placeholder="裁判种子(留空随机)" aria-label="裁判种子" /></label>
-        <label class="speed"
-          ><select id="speed" aria-label="比赛速度">
-            <option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
-            <option value="8">8×</option>
-          </select></label
-        ><button id="pause" aria-pressed="false"></button
-        ><button id="start" class="primary">开始比赛</button>
+        <button id="edit" aria-label="导入选手">导入选手</button>
+        <button id="start" class="primary">开始比赛</button>
       </footer>
     </main>
 

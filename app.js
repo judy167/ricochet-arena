@@ -39,13 +39,11 @@ const hudCache = {
   ammo: ["", "", "", ""],
   hp: [-1, -1, -1, -1],
   round: "",
-  seed: "",
   mastery: ["", "", "", ""],
 };
 
 const players = () => slots.filter((s) => s.code);
 const seeds = new Set();
-let matchSeedLog = [];
 let activeRefereeInput = "";
 
 function hashSeedStr(str) {
@@ -79,7 +77,6 @@ function randomMap() {
     } while (seeds.has(n));
   }
   seeds.add(n);
-  matchSeedLog.push(n);
   const roundSeats = season ? season.seatsForRound() : players().map((s) => s.id);
   return arena(n, roundSeats);
 }
@@ -122,39 +119,24 @@ function score(p, force = false) {
       if (ammoEl) ammoEl.innerHTML = ammoHtml;
     }
   }
-  const skinName = world?.map ? ARENA_SKINS[(world.map.skin ?? 0) % ARENA_SKINS.length].name : "";
-  const boost = world?.map?.boostLabel || "";
-  const esc = frame?.escalation || 0;
-  const dmgText = esc > 0 ? ` · 特效×${(frame.dmgScale || 1).toFixed(2).replace(/\.?0+$/, "")}` : "";
-  const roundPrefix = season
-    ? season.overtime
-      ? `加赛决胜 第 ${season.round} 局`
-      : `第 ${season.round} / ${season.count} 局`
-    : "";
-  const roundText = roundPrefix
-    ? `${roundPrefix} · ${skinName}${dmgText || " · " + boost}`
-    : skinName
-      ? `${skinName} · ${boost}`
-      : "";
-  if (force || hudCache.round !== roundText) {
-    hudCache.round = roundText;
-    $("round").textContent = roundText;
-  }
-  const curSeed = world?.map?.seed;
-  const seedLabel =
-    curSeed != null
-      ? activeRefereeInput
-        ? `裁判种子:${activeRefereeInput} · #${curSeed}`
-        : `种子 #${curSeed}`
-      : "";
-  if (force || hudCache.seed !== seedLabel) {
-    hudCache.seed = seedLabel;
-    const tag = $("seedTag");
-    if (tag) {
-      tag.textContent = seedLabel;
-      tag.style.display = seedLabel ? "inline-flex" : "none";
-    }
-  }
+  updateRound();
+}
+
+function updateRound(round = season?.round, overtime = season?.overtime) {
+  const map = world.map;
+  const skin = ARENA_SKINS[map.skin ?? 0];
+  const key = [round,season?.count,overtime,map.skin].join("/");
+  if (hudCache.round === key) return;
+  hudCache.round = key;
+  const [title,detail] = map.boostLabel.split(" · ");
+  const [symbol,color] = {
+    lava: ["flame","#ffa16e"], ice: ["snowflake","#79d7f3"], storm: ["bolt","#c4a3ff"],
+  }[map.boostType];
+  const counter = !season ? "" : overtime
+    ? '<span class="counter">加赛 <strong>'+round+'</strong> 局</span>'
+    : '<span class="counter">第 <strong>'+round+'</strong><i>/</i>'+season.count+' 局</span>';
+  $("round").innerHTML = counter + '<span class="mapName">'+skin.name+'</span>' +
+    '<span class="boost" style="--element:'+color+'">'+icon(symbol)+'<b>'+title+'</b> · '+detail+'</span>';
 }
 
 function banner(text = "", variant = "") {
@@ -165,8 +147,11 @@ function banner(text = "", variant = "") {
 
 function updatePauseUI() {
   const btn = $("pause");
-  btn.innerHTML = `${icon(paused ? "player-play-filled" : "pause")}<span>${paused ? "继续" : "暂停"}</span>`;
+  btn.innerHTML = icon(paused ? "player-play-filled" : "pause");
+  btn.disabled = !running;
+  btn.title = paused ? "继续" : "暂停";
   btn.setAttribute("aria-pressed", String(paused));
+  btn.setAttribute("aria-label", paused ? "继续" : "暂停");
   $("pausePill").hidden = !paused || !running;
 }
 
@@ -280,12 +265,10 @@ async function pump() {
 function result(now) {
   const id = world.winner;
   const round = season.round;
+  const overtime = season.overtime;
   season.end(id);
   score(frame.p, true);
-  const skinName = world?.map ? ARENA_SKINS[(world.map.skin ?? 0) % ARENA_SKINS.length].name : "";
-  const boost = world?.map?.boostLabel || "";
-  $("round").textContent = (season.overtime ? `加赛决胜 第 ${round} 局` : `第 ${round} / ${season.count} 局`) + ` · ${skinName} · ${boost}`;
-  hudCache.round = $("round").textContent;
+  updateRound(round, overtime);
   dispose();
   if (season.finished) {
     const top = season.leaders;
@@ -347,7 +330,6 @@ $("start").onclick = () => {
   document.body.classList.add("running");
   updatePauseUI();
   seeds.clear();
-  matchSeedLog = [];
   activeRefereeInput = ($("seedInput")?.value || "").trim();
   season = series(
     players().map((s) => s.id),
@@ -359,7 +341,7 @@ $("start").onclick = () => {
 $("pause").onclick = () => setPaused(!paused);
 
 window.addEventListener("keydown", (e) => {
-  if (e.code === "Space" && running && !$("editor").open && !document.activeElement?.matches("input[type=text]")) {
+  if (e.code === "Space" && running && !$("editor").open && !e.repeat && !e.target.closest("input,select,button:not(#pause),#settingsPanel")) {
     e.preventDefault();
     setPaused(!paused);
   }
@@ -373,25 +355,25 @@ for (const el of $("counts").children)
     }
   };
 
-function audioIcon() {
-  const percent = Math.round(sound.volume*100);
-  $("volume").value=percent;
-  $("volume").title="音量 "+percent+"%";
-  $("volume").setAttribute("aria-valuetext",percent+"%");
-  $("sound").title=sound.muted ? "恢复声音" : "静音";
-  $("sound").innerHTML = icon(sound.muted ? "volume-off" : "volume");
-  $("sound").setAttribute("aria-label", sound.muted ? "打开声音" : "静音");
+for (const [key, name] of [["music", "背景音乐"], ["effects", "音效"]]) {
+  const slider = $(key+"Volume"), mute = $(key+"Mute");
+  function renderLevel() {
+    const level = Math.round(sound.volume(key) * 100);
+    slider.value = level;
+    slider.style.setProperty("--level", level + "%");
+    slider.setAttribute("aria-valuetext", level + "%");
+    mute.innerHTML = icon(key === "music" ? (level ? "music" : "music-off") : (level ? "volume" : "volume-off"));
+    mute.setAttribute("aria-pressed", String(!level));
+    mute.title = (level ? "静音" : "恢复") + name;
+    mute.setAttribute("aria-label", mute.title);
+  }
+  slider.oninput = () => {
+    sound.setVolume(key, Number(slider.value) / 100);
+    renderLevel();
+  };
+  mute.onclick = () => { sound.toggle(key); renderLevel(); };
+  renderLevel();
 }
-$("sound").onclick = () => {
-  sound.toggle();
-  syncMusic();
-  audioIcon();
-};
-audioIcon();
-$("volume").oninput=()=>{
-  sound.setVolume(+$("volume").value/100);
-  audioIcon();
-};
 const root=document.documentElement;
 function updateScreen() {
   const full=!!document.fullscreenElement || root.classList.contains("theater");
@@ -413,7 +395,13 @@ $("fullscreen").onclick=switchScreen;
 document.addEventListener("fullscreenchange",updateScreen);
 window.addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$("editor").open) return;
-  if(e.code==="Escape" && root.classList.contains("theater")) switchScreen();
+  if (e.code === "Escape") {
+    if (panelOpen) {
+      const trigger = panelOpen.trigger;
+      showPanel(null);
+      trigger.focus();
+    } else if (root.classList.contains("theater")) switchScreen();
+  }
   if(e.code==="KeyF" && !e.target.matches("input[type=text]")) {
     e.preventDefault();
     switchScreen();
@@ -421,21 +409,43 @@ window.addEventListener("keydown",e=>{
 });
 updateScreen();
 
-$("guideBtn").innerHTML = icon("info");
-$("guideBtn").onclick = (e) => {
-  e.stopPropagation();
-  const pop = $("guidePop");
-  const willOpen = pop.hidden;
-  pop.hidden = !willOpen;
-  $("guideBtn").setAttribute("aria-pressed", String(willOpen));
-};
-document.addEventListener("click", (e) => {
-  const pop = $("guidePop");
-  if (!pop.hidden && !pop.contains(e.target) && e.target !== $("guideBtn") && !$("guideBtn").contains(e.target)) {
-    pop.hidden = true;
-    $("guideBtn").setAttribute("aria-pressed", "false");
+// These panels live outside the game loop. They never call setPaused or stop audio.
+let panelOpen = null;
+function placeSettings() {
+  const panel = $("settingsPanel");
+  if (!panel.hidden) {
+    const space = panel.closest("header").getBoundingClientRect().top;
+    panel.classList.toggle("above", space >= panel.offsetHeight + 5);
   }
-});
+}
+new ResizeObserver(placeSettings).observe(document.querySelector("main"));
+window.addEventListener("resize", placeSettings);
+function showPanel(next) {
+  if (panelOpen) {
+    panelOpen.panel.hidden = true;
+    panelOpen.trigger.setAttribute("aria-expanded","false");
+  }
+  panelOpen = next;
+  if (next) {
+    next.panel.hidden = false;
+    placeSettings();
+    next.trigger.setAttribute("aria-expanded","true");
+  }
+}
+for (const [button, panel, glyph] of [
+  ["guideBtn", "guidePop", "info"],
+  ["settingsBtn", "settingsPanel", "settings"],
+]) {
+  const item = { trigger: $(button), panel: $(panel) };
+  item.trigger.innerHTML = icon(glyph);
+  item.trigger.onclick = () => showPanel(panelOpen === item ? null : item);
+}
+function dismissOutside(e) {
+  if (panelOpen && !panelOpen.panel.contains(e.target) && !panelOpen.trigger.contains(e.target))
+    showPanel(null);
+}
+document.addEventListener("pointerdown",dismissOutside);
+document.addEventListener("focusin",dismissOutside);
 
 const legendItems = [
   ["info", "#ffcf4a", "地形", "三域原地蔓延，交叠时效果叠加。每 10 秒持续伤害 ×1.5，最多 4 次"],
@@ -459,27 +469,11 @@ $("guideList").innerHTML = legendItems
 $("banner").insertAdjacentHTML("afterbegin", icon("trophy"));
 $("edit").insertAdjacentHTML("afterbegin", icon("users"));
 $("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
-$("speed").before(document.createRange().createContextualFragment(icon("chevrons-right")));
+$("speed").onchange = () => { $("speedText").textContent = $("speed").value + "×"; };
+$("speed").onchange();
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
 updatePauseUI();
-$("seedTag").onclick = async () => {
-  if (!world?.map?.seed) return;
-  const txt = activeRefereeInput
-    ? `裁判种子: ${activeRefereeInput} (本局 #${world.map.seed})`
-    : `本局种子: ${world.map.seed} | 序列: [${matchSeedLog.join(", ")}]`;
-  try {
-    await navigator.clipboard?.writeText(activeRefereeInput || String(world.map.seed));
-    $("seedTag").textContent = "已复制 · " + (activeRefereeInput || "#" + world.map.seed);
-    setTimeout(() => {
-      hudCache.seed = "";
-      if (frame) score(frame.p, true);
-    }, 1200);
-  } catch {
-    prompt("复制裁判种子：", txt);
-  }
-};
-
 let drafts = [];
 function ready(d) {
   return Boolean(d.code) && !d.busy;
@@ -617,6 +611,7 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) {
     $("editor").close();
     document.body.classList.remove("running");
+    updatePauseUI();
     season = null;
     resetBoard();
   }
