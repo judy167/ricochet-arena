@@ -2,7 +2,7 @@
 const sound = (() => {
   let ctx, effects, noise, player;
   const channels = {
-    music: { volume: .5, previous: .5, trim: .415 },
+    music: { volume: 0, previous: .5, trim: .415 },
     effects: { volume: .5, previous: .5, trim: 1.0 },
   };
   function setVolume(key, value) {

@@ -836,8 +836,8 @@
           <button id="guideBtn" class="square" title="规则说明" aria-label="规则说明" aria-controls="guidePop" aria-expanded="false"></button>
           <button id="settingsBtn" class="square" title="设置" aria-label="设置" aria-controls="settingsPanel" aria-expanded="false"></button>
           <section id="settingsPanel" aria-label="设置" hidden>
-            <button id="musicMute" aria-label="静音背景音乐"></button>
-            <input type="range" id="musicVolume" aria-label="背景音乐" min="0" max="100" value="50">
+            <button id="musicMute" aria-label="恢复背景音乐" aria-pressed="true"></button>
+            <input type="range" id="musicVolume" aria-label="背景音乐" min="0" max="100" value="0">
             <button id="effectsMute" aria-label="静音音效"></button>
             <input type="range" id="effectsVolume" aria-label="音效" min="0" max="100" value="50">
             <button id="fullscreen" aria-label="全屏"></button>
@@ -2714,7 +2714,7 @@ function scorePlayer(ctx, output) {
 const sound = (() => {
   let ctx, effects, noise, player;
   const channels = {
-    music: { volume: .5, previous: .5, trim: .415 },
+    music: { volume: 0, previous: .5, trim: .415 },
     effects: { volume: .5, previous: .5, trim: 1.0 },
   };
   function setVolume(key, value) {
@@ -4091,7 +4091,7 @@ function updatePauseUI() {
 }
 
 function syncMusic() {
-  sound.music(world?.map.skin, running && !paused && !document.hidden);
+  sound.music(world?.map.skin, running && !paused && !document.hidden && sound.volume("music") > 0);
 }
 document.addEventListener("visibilitychange",syncMusic);
 function setPaused(val) {
@@ -4301,6 +4301,7 @@ for (const [key, name] of [["music", "背景音乐"], ["effects", "音效"]]) {
     mute.setAttribute("aria-pressed", String(!level));
     mute.title = (level ? "静音" : "恢复") + name;
     mute.setAttribute("aria-label", mute.title);
+    if (key === "music") syncMusic();
   }
   slider.oninput = () => {
     sound.setVolume(key, Number(slider.value) / 100);

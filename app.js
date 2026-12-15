@@ -156,7 +156,7 @@ function updatePauseUI() {
 }
 
 function syncMusic() {
-  sound.music(world?.map.skin, running && !paused && !document.hidden);
+  sound.music(world?.map.skin, running && !paused && !document.hidden && sound.volume("music") > 0);
 }
 document.addEventListener("visibilitychange",syncMusic);
 function setPaused(val) {
@@ -366,6 +366,7 @@ for (const [key, name] of [["music", "背景音乐"], ["effects", "音效"]]) {
     mute.setAttribute("aria-pressed", String(!level));
     mute.title = (level ? "静音" : "恢复") + name;
     mute.setAttribute("aria-label", mute.title);
+    if (key === "music") syncMusic();
   }
   slider.oninput = () => {
     sound.setVolume(key, Number(slider.value) / 100);
