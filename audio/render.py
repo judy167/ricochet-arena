@@ -1,175 +1,177 @@
-"""Rebuild the two original 32-bar loops with Python, numpy, scipy and soundfile."""
+"""Original, percussion-free loops. Rebuild with NumPy, SciPy and SoundFile."""
 from pathlib import Path
 from functools import lru_cache
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, sosfilt
+from scipy.signal import butter, sosfilt, fftconvolve
 
 SR = 44100
-TAU = np.pi * 2
-random = np.random.default_rng(916)
-def time(sec):
-    return np.arange(round(SR * sec)) / SR
+rng = np.random.default_rng(456)
+def sin(x):
+    return np.sin(2*np.pi*x)
 
-def filt(x, cutoff, mode="lowpass"):
-    return sosfilt(butter(2, cutoff, btype=mode, fs=SR, output="sos"), x, axis=0)
+def filt(x, f, kind='lowpass'):
+    return sosfilt(butter(2,f,btype=kind,fs=SR,output="sos"),x,axis=0)
 
-def fade(t, attack, release):
-    return np.minimum(1, t/attack) * np.minimum(1, (t[-1]-t)/release)
-
-def sine(turns):
-    return np.sin(TAU * turns)
-
-def saw(turns):
-    return 2*(turns % 1)-1
-
-def drum(kind):
-    t = time(dict(kick=.42, snare=.31, hat=.09, open=.32, crash=1.7, tom=.31)[kind])
-    n = random.standard_normal(t.size)
-    if kind == "kick":
-        x = sine(48*t + 3.7*(1-np.exp(-44*t)) + .36*(1-np.exp(-520*t)))
-        x = np.tanh(1.8*x)*np.exp(-9*t) + .23*n*np.exp(-280*t)
-    elif kind == "snare":
-        x = .85*sine(187*t + .62*(1-np.exp(-160*t)))*np.exp(-23*t)
-        x += .36*sine(321*t)*np.exp(-32*t)
-        x += .74*filt(n, [1300,10100], "bandpass")*np.exp(-16*t)
-        x = np.tanh(1.6*x)
-    elif kind == "tom":
-        x = sine(t*101 + 1.1*(1-np.exp(-45*t)))*np.exp(-11*t)
-    else:
-        metal = sum(sine(t*f) for f in [4713,5654,6114,8143,9383])
-        x = filt(n, 7100, "highpass")*.64 + metal*.075
-        x *= np.exp(-dict(hat=53,open=14,crash=2.65)[kind]*t)
-    return fade(t,.0007,.014)*x
+def saw(x):
+    return 2*(x % 1)-1
 
 @lru_cache(None)
-def synth(kind, midi, samples):
-    t = np.arange(samples)/SR
-    f = 440 * 2**((midi-69)/12)
-    p = t*f
-    if kind == "bass":
-        # Centered sub and a pair of driven detuned oscillators.
-        mid = saw(p*2.01)+saw(p*1.99+.12)+.45*sine(p*3)
-        x = .78*sine(p)+.35*filt(np.tanh(1.45*mid), 870)
-        return x*fade(t,.004,.026)
-    if kind in ("left","right"):
-        det = .997 if kind=="left" else 1.003
-        q = det*p + .08*(1-np.exp(-t*180))
-        chord = saw(q)+.78*saw(q*1.4983+.3)+.34*sine(q*2)
-        x = filt(np.tanh(3.2*filt(chord,1800)), [116,3250],"bandpass")
-        return x*fade(t,.002,.024)*(.54+.46*np.exp(-18*t))
-    if kind == "arp":
-        x = sine(p+.38*sine(2*p)*np.exp(-17*t))+.22*sine(p*2)
-        return x*fade(t,.003,.025)*np.exp(-13*t)
-    if kind == "strings":
-        x = sum(saw(p*k+.17*i) for i,k in enumerate([.987,.996,1,1.006,1.013]))*.28
-        return filt(x,1380)*fade(t,.085,.14)
-    q = p+.017*sine(5.7*t)*np.minimum(1,t/.16)
-    x = .38*sine(q)+.25*saw(q*1.006)+.25*saw(q*.994+.13)+.24*sine(q*2)
-    return filt(np.tanh(1.45*x),3500)*fade(t,.008,.028)*(.74+.26*np.exp(-t*16))
+def voice(name, pitch, length, take):
+    t=np.arange(length)/SR
+    dur=t[-1]
+    hz=440*2**((pitch-69)/12)
+    phase=hz*t
+    def env(up,down):
+        return np.sin(np.pi/2*np.clip(t/up,0,1))*np.sin(np.pi/2*np.clip((dur-t)/down,0,1))
+    if name in ("bow","section","horn"):
+        horn=name=="horn"
+        short=name=="bow"
+        y=0
+        for det in [-9,-4,1,5,10]:
+            v=5.3+rng.uniform(-.7,.65)
+            p=phase*(1+det*.00052)+rng.random()
+            p+=hz*.00016*sin(t*v+rng.random())*np.minimum(t*6,1)
+            p+=hz*.00009*sin(2.2*t+rng.random())
+            if horn:
+                y+=np.tanh(1.35*sin(p)+.45*sin(p*2)+.28*sin(3*p)+.26*sin(4*p))
+            else:
+                y+=saw(p)+.18*saw(2*p+.23)+.32*sin(p+.5)
+        if horn:
+            body=filt(y,1450)+.4*filt(y,[410,1050],"bandpass")
+            x=body*env(min(.072,dur*.27),.072)*(.78+.22*sin(t/dur*.5))
+        else:
+            body=filt(y,3600)+.45*filt(y,[365,780],"bandpass")+.2*filt(y,[1700,2600],"bandpass")
+            if short:
+                x=body*env(.022,.064)*(.55+.45*np.exp(-10*t))
+            else:
+                x=body*env(.085,.13)*(.74+.26*sin(t/dur*.5))
+    elif name=="guitar":
+        # Slight scoop into notes, delayed vibrato and a double-tracked cabinet tone.
+        p=phase*(1+(take-.5)*.003)+.12*np.exp(-45*t)
+        p+=.00029*hz*sin(t*5.55)*np.clip((t-.08)*5,0,1)
+        pickup=sin(p)+.43*sin(2*p+.09)+.25*sin(3*p)+.21*sin(5*p)*np.exp(-5*t)
+        x=np.tanh(2.6*pickup*(.64+.36*np.exp(-5*t)))
+        x=filt(x,[155,3000],"bandpass")*env(.012,.055)*np.exp(-.6*t)
+    elif name=="glass":
+        p=phase*(1+(take-.5)*.003)
+        x=sin(p+.14*np.exp(-13*t)*sin(3*p))+.2*sin(2.002*p)
+        x=x*env(.017,.055)*np.exp(-7*t)
+    elif name=="bass":
+        x=filt(np.tanh(1.4*sin(phase)+.65*sin(2*phase)+.25*saw(phase)),480)
+        x*=env(.035,.075)
+    elif name=="pulse":
+        p=phase+.015*sin(4*t)
+        x=filt(saw(p)+saw(p*1.005+.23)+.55*sin(p+.5),1400)
+        x*=env(.015,.045)*np.exp(-5*t)
+    return (x/(np.std(x)+1e-6)).astype('f')
 
-# Relative scale degrees measured in semitones; sixteenth-note offsets and lengths.
-IRON = [
-    [(0,12,3),(3,12,1),(6,19,2),(8,17,3),(12,15,2),(14,14,2)],
-    [(0,12,5),(6,7,2),(10,10,2),(12,12,4)],
-    [(0,15,3),(3,17,1),(6,19,4),(10,22,2),(12,19,3)],
-    [(0,17,4),(6,15,2),(8,14,3),(12,10,2),(14,14,2)],
+# Quarter-note lengths. The answering phrase climbs before resolving to the tonic.
+A=[
+ [(62,1.5),(65,.5),(69,1),(72,.5),(69,.5)],
+ [(70,2),(69,.75),(67,.25),(65,1)],
+ [(69,1),(72,.5),(77,1.5),(76,.5),(72,.5)],
+ [(74,1.5),(72,.5),(67,1),(64,1)],
+ [(65,.75),(67,.25),(69,1),(74,1.5),(72,.5)],
+ [(70,1),(69,.5),(65,.5),(67,1.5),(70,.5)],
+ [(69,1.5),(67,.5),(65,1),(64,.5),(62,.5)],
+ [(64,1),(69,1),(73,1.5),(69,.5)],
 ]
-VOLT = [
-    [(0,19,3),(3,22,2),(6,24,4),(11,19,2),(14,15,2)],
-    [(0,17,4),(5,19,1),(6,17,2),(10,14,4)],
-    [(0,15,2),(3,19,3),(6,22,3),(10,24,2),(13,26,3)],
-    [(0,22,5),(6,19,3),(10,17,2),(12,14,2),(14,10,2)],
+B=[
+ [(71,.5),(76,1.5),(74,.5),(71,.5),(67,.5),(71,.5)],
+ [(72,1.5),(71,.5),(67,1),(64,1)],
+ [(67,.5),(71,.5),(74,1),(79,1.5),(78,.5)],
+ [(74,.75),(76,.25),(74,1),(69,1.5),(66,.5)],
+ [(69,.5),(72,.5),(76,1.5),(79,.5),(76,.5),(72,.5)],
+ [(71,1),(67,.5),(71,.5),(76,1.5),(74,.5)],
+ [(72,.75),(71,.25),(69,1),(67,1),(69,.5),(72,.5)],
+ [(71,1.5),(66,.5),(63,1),(66,.5),(71,.5)],
 ]
-
-def render(fast):
-    bpm,tonic,filename = (174,29,"voltage") if fast else (148,26,"overdrive")
-    unit = 15/bpm
-    size = round(32*16*unit*SR)
-    beat,band,lead = [np.zeros((size,2),dtype="f") for _ in range(3)]
-    pump = np.ones(size,dtype="f")
-    kit = {k:drum(k) for k in ["kick","snare","tom","hat","open","crash"]}
-    def put(track, at, x, amp, pan=0):
-        start = round(at*unit*SR)%size
-        length = min(len(x),size-start)
-        for ch,level in enumerate([1-pan,1+pan]):
-            v = x*(amp*np.sqrt(level))
-            track[start:start+length,ch] += v[:length]
-            if length<len(x):
-                track[:len(x)-length,ch] += v[length:]
+# Bass pitch, third in semitones
+CHORDS=[
+ [(38,3),(34,4),(41,4),(36,4),(38,3),(31,3),(34,4),(33,4)],
+ [(40,3),(36,4),(43,4),(38,4),(33,3),(40,3),(36,4),(35,4)]
+]
+def render(electric):
+    rate=164 if electric else 152
+    beat=60/rate
+    n=round(128*beat*SR)
+    bed,melody=[np.zeros((n,2),dtype='f') for _ in range(2)]
+    def put(track,pos,name,pitch,duration,volume,pan=0,take=0):
+        first=round(pos*beat*SR)%n
+        x=voice(name,pitch,round(duration*beat*SR),take)
+        stereo=x[:,None]*(volume*np.sqrt([1-pan,1+pan]))
+        k=min(len(x),n-first)
+        track[first:first+k]+=stereo[:k]
+        if len(x)>k: track[:len(x)-k]+=stereo[k:]
     for bar in range(32):
-        b = bar*16
-        part = bar//8
-        fill = bar%8==7
-        variation = bar%4
-        chord = ([0,-4,3,-2,0,-4,3,5] if fast else [0,0,-4,-2,0,3,-4,-2])[bar%8]
+        i,part=bar%8,bar//8
+        b=bar*4
+        base,third=CHORDS[electric][i]
         if part==2:
-            chord=[-4,-2,0,3,-4,-2,5,7][bar%8]
-        root=tonic+chord
-        def hit(pos,kind,amp,pan=0):
-            put(beat,b+pos,kit[kind],amp,pan)
-        def note(pos,kind,n,length,amp,pan=0):
-            x=synth(kind,n,round(length*unit*SR))
-            put(lead if kind in ("lead","arp") else band,b+pos,x,amp,pan)
-
-        kicks = ([0,10] if variation%2==0 else [0,7,10,14]) if fast else [0,3,6,8,10]
-        if not fast and variation%2: kicks=[0,2,5,8,11,14]
-        if part==2 and variation<2: kicks=[0,6,10]
-        if fill: kicks=[0,3,6,8,14,15]
-        for i in kicks:
-            hit(i,"kick",.83 if i%4==0 else .68)
-            start=round((b+i)*unit*SR)
-            env=1-.7*np.exp(-time(.23)*18)
-            n=min(size-start,len(env))
-            pump[start:start+n]=np.minimum(pump[start:start+n],env[:n])
-        for i in ([8] if part==2 and variation<2 else [4,12]):
-            hit(i,"snare",.65)
-        if fast:
-            hit(7.07,"snare",.14,-.24)
-            hit(15,"snare",.16,.25)
-        for i in range(0,16,1 if fast or part==3 else 2):
-            hit(i,"open" if i%8==2 else "hat",.155 if i%4==2 else .09 if i%2==0 else .046,
-                .38 if i%4 else -.24)
-        if bar%4==0: hit(0,"crash",.22,-.35)
-        if fill:
-            for j,i in enumerate([9,10,11,13,14,15,15.5]):
-                hit(i,"snare" if j>2 else "tom",.19+j*.055,j*.17-.6)
-            hit(15,"open",.2)
-        # Alternating distorted power-chord riff and syncopated breakbeat bass.
-        rhythm = ([0,3,6,10,12,14] if variation%2==0 else [0,2,5,7,10,14]) if fast else kicks+[12]
-        rhythm = sorted(set(rhythm))
-        for j,i in enumerate(rhythm):
-            length=(rhythm+[16])[j+1]-i
-            pitch = root+(12 if fast and j%3==1 else 7 if i==14 and variation%2 else 0)
-            note(i,"bass",pitch,max(.75,length-.08),.54)
-            if not fast or (part==3 and i%4==0):
-                for side,pan in [("left",-.79),("right",.79)]:
-                    note(i,side,root+12,min(length,2.7),.195,pan)
-        if part in (1,2,3) or fast:
-            for n,pan in [(12,-.48),(19,.51),(24,0)]:
-                note(0,"strings",root+n,16,.115,pan)
-        if fast or part!=0:
-            for i in range(0,16,2):
-                note(i,"arp",root+[24,31,36,31,24,36,31,43][i//2],1.96,.13,-.38 if i%4 else .38)
-        phrase=(VOLT if fast else IRON)[variation]
+            base,third=CHORDS[electric][[1,3,0,2,4,1,6,7][i]]
+        # Long bass notes and rolling broken chords carry the tempo without a drum kit.
+        put(bed,b,"bass",base,4.12,.105 if electric else .083)
+        for j,interval in enumerate([12,12+third,19]):
+            put(bed,b-.04,"section",base+interval,4.30,.040 if part!=2 else .060,[-.67,.57,.28][j])
+        arp=[12,19,24,19,12+third,19,24+third,24] if electric else [12,19,12,24,19,12+third,19,24]
+        for j,offset in enumerate(arp):
+            pos=b+j*.5
+            vol=[1,.71,.82,.95,.72,.68,1,.7][j]
+            if electric:
+                put(bed,pos,"pulse",base+offset,.53,.078*vol,.34)
+                put(bed,pos+.25,"glass",base+offset+12,.68,.046*vol,-.56,j%2)
+            else:
+                put(bed,pos,"bow",base+offset,.53,.086*vol,-.44,j%2)
+                fig=[0,7,third,7,12,7,third,7]
+                if part!=2 or i>=4:
+                    for k in [0,1]:
+                        put(bed,pos+.25*k,"bow",base+24+fig[(j*2+k)%8],.32,.048*vol,.55,k)
+        phrase=(B if electric else A)[i]
         if part==2:
-            phrase=[(0,12+chord,6),(7,19+chord,4),(12,24+chord,4)]
-        for i,n,l in phrase:
-            if fill and i>=12: continue
-            note(i,"lead",tonic+12+n,l,.254)
-            if part in (1,3):
-                note(i,"lead",tonic+n,l,.14,-.27)
-                if part==3: note(i,"lead",tonic+n+19,l,.076,.33)
-
-    for delay,amp in [(3,.18),(6,.085),(9,.045)]:
-        band+=np.roll(lead[:,::-1],round(unit*SR*delay),axis=0)*amp
-    mix=beat+band*pump[:,None]+lead*(.65+.35*pump[:,None])
-    mix=filt(mix,32,"highpass")
-    mix=np.tanh(mix*1.28)
-    mix*=.82/np.max(np.abs(mix))
-    path=Path(__file__).with_name(filename+".mp3")
-    sf.write(path,mix,SR,compression_level=.6)
-    print(filename, len(mix)/SR, "s", round(10*np.log10(np.mean(mix**2)),2), "dB")
+            phrase=[(base+24,1.5),(base+24+third,.5),(base+31,1.5),(base+24+third,.5)]
+        if part in (1,3) and i==7:
+            phrase=([(71,1),(75,1),(78,1),(76,.5),(75,.5)] if electric else
+                    [(69,1),(73,.5),(76,.5),(81,1),(76,.5),(73,.5)])
+        pos=b
+        for j,(p,d) in enumerate(phrase):
+            level=.116 if d>=1 else .098
+            if electric:
+                for k,side in enumerate([-.28,.28]):
+                    put(melody,pos+.018*k,"guitar",p,d+.055,level*.66,side,k)
+                if part in (1,3):
+                    put(melody,pos,"section",p-12,d+.2,.066,-.34)
+            else:
+                put(melody,pos-.045,"horn",p-12,d+.13,level*.93,.08)
+                put(melody,pos-.05,"section",p,d+.20,level*.75,-.18)
+                if part in (1,3) and d>=.75:
+                    put(melody,pos,"section",p+12,d+.1,.039,.42)
+            pos+=d
+        if part==3 or (part==1 and i%2==1):
+            for k,offset in enumerate([19,24,24+third,31]):
+                put(bed,b+2+k*.5,"glass",base+offset+12,.72,.038,.39)
+    if electric:
+        for delay,amount in [(.75,.18),(1.5,.085)]:
+            bed+=amount*np.roll(melody[:,::-1],round(delay*beat*SR),axis=0)
+    mix=bed+melody
+    # Stereo room, with the tails wrapped around to the beginning for looping.
+    for ch in range(2):
+        t=np.arange(SR*2)/SR
+        ir=filt(rng.normal(size=len(t)),[155,4600],"bandpass")
+        ir*=np.exp(-t*(5.4 if electric else 4.1))*(1-np.exp(-t*27))
+        ir[:round(.023*SR)]=0
+        ir/=np.linalg.norm(ir)
+        wet=fftconvolve(mix[:,ch],ir)
+        wet[:len(wet)-n]+=wet[n:]
+        mix[:,ch]+=wet[:n]*(.19 if electric else .34)
+    # Carve out the boom and impact bands. Keep some headroom for the live effects.
+    mix=filt(mix,90,"highpass")
+    mix-=.25*filt(mix,[140,245],"bandpass")+.21*filt(mix,[1400,2600],"bandpass")
+    mix=.80*np.tanh(.405*mix/mix.std())
+    path=Path(__file__).with_name(("horizon" if electric else "dawn")+".mp3")
+    sf.write(path,mix,SR,compression_level=.5)
+    print(path.name,round(n/SR,2),round(20*np.log10(mix.std()),2),"dB")
+    voice.cache_clear()
 
 if __name__=="__main__":
     render(False)

@@ -1,8 +1,8 @@
 // Map groups share a score. Resume the last phrase when a map comes back,
 // so fast-forwarding a series doesn't repeat just the opening four bars.
 const scores = [
-  { name: "超载", bpm: 148, file: "overdrive" },
-  { name: "高压电流", bpm: 174, file: "voltage" },
+  { name: "破晓行军", bpm: 152, file: "dawn" },
+  { name: "追光疾驰", bpm: 164, file: "horizon" },
 ];
 const skinScore = [1, 0, 1, 1, 0, 0];
 

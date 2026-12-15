@@ -6,7 +6,7 @@ const sources = Object.fromEntries(
 const materialData = Object.fromEntries(["rock","lava","ice","storm"].map(k=>[
   k, "data:image/webp;base64,"+fs.readFileSync("materials/"+k+".webp").toString("base64")
 ]));
-const musicData = Object.fromEntries(["overdrive", "voltage"].map(name => [
+const musicData = Object.fromEntries(["dawn", "horizon"].map(name => [
   name, fs.readFileSync("audio/" + name + ".mp3").toString("base64")
 ]));
 const js =

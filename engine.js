@@ -48,7 +48,8 @@ const RULES = Object.freeze({
   stormBallCount: 3,
   stormBallDuration: 10,
   stormBallLockRange: 108,
-  stormBallSpeed: 84,
+  stormBallSpeed: 42,
+  stormBallMinGap: 400,
   stormBallZapCd: 1.7,
   stormBallDmgMult: 2.0,
   // Elemental ammo upgrade
@@ -164,6 +165,46 @@ function game(map) {
   const profiles = map.zones.map(geometry.growthProfile);
   let tempZones = [];
   let ballLightnings = [];
+  // Each seat has its own referee RNG. Firing and imported actions cannot steer the orbs.
+  const stormRng = Array.from({length: 4}, (_, id) =>
+    geometry.randomStream((map.seed ^ Math.imul(id + 1, 0x37c2f571)) >>> 0));
+
+  function spawnStorm(owner) {
+    const rng = stormRng[p[owner].id];
+    const points = [];
+    // Extra clearance keeps the first bot snapshot separated even during a chase.
+    const gap = R.stormBallMinGap + 10;
+    for (let attempt = 0; attempt < 64; attempt++) {
+      points.length = 0;
+      for (let j = 0; j < R.stormBallCount; j++) {
+        const point = { x: 70 + rng() * 820, y: 55 + rng() * 430 };
+        if (points.some(q => distance(q, point) < gap)) break;
+        points.push(point);
+      }
+      if (points.length === R.stormBallCount) break;
+    }
+    if (points.length !== R.stormBallCount) {
+      // Either orientation of this jittered triangle guarantees > 410 px.
+      const flip = rng() < .5;
+      points.length = 0;
+      for (const x of [70 + rng()*90, 430 + rng()*100, 800 + rng()*90]) {
+        const y = 55 + rng()*50;
+        points.push({x, y: (points.length === 1) === flip ? y : 540-y});
+      }
+    }
+    for (const point of points) {
+      const angle = rng() * 2 * Math.PI;
+      ballLightnings.push({
+        ...point,
+        vx: Math.cos(angle) * R.stormBallSpeed,
+        vy: Math.sin(angle) * R.stormBallSpeed,
+        owner,
+        ttl: R.stormBallDuration * 100,
+        maxTtl: R.stormBallDuration * 100,
+        zapCd: 20,
+      });
+    }
+  }
   let escalation = 0;
   const getDmgScale = () => Math.min(5.0625, 1.5 ** escalation);
 
@@ -1029,19 +1070,7 @@ function game(map) {
           updateStatus(o);
         } else {
           o.ultStorm = R.stormBallDuration * 100;
-          for (let k = 0; k < R.stormBallCount; k++) {
-            const ang = roll() * Math.PI * 2;
-            ballLightnings.push({
-              x: 70 + roll() * 820,
-              y: 55 + roll() * 430,
-              vx: Math.cos(ang) * R.stormBallSpeed,
-              vy: Math.sin(ang) * R.stormBallSpeed,
-              owner: i,
-              ttl: R.stormBallDuration * 100,
-              maxTtl: R.stormBallDuration * 100,
-              zapCd: 20,
-            });
-          }
+          spawnStorm(i);
         }
         pendingEvents.push({ type: "ult", x: o.x, y: o.y, mastery: o.mastery, id: o.id });
       }
@@ -1164,12 +1193,11 @@ function game(map) {
               jump: 1,
             });
           }
-        } else if (time % 55 === 0) {
-          const turn = (roll() - 0.5) * 1.4;
-          const spd = Math.hypot(bl.vx, bl.vy) || R.stormBallSpeed;
-          const ang = Math.atan2(bl.vy, bl.vx) + turn;
-          bl.vx = Math.cos(ang) * spd;
-          bl.vy = Math.sin(ang) * spd;
+        } else {
+          const turn = time % 55 === 0 ? (stormRng[p[bl.owner].id]() - .5) * 1.4 : 0;
+          const angle = Math.atan2(bl.vy, bl.vx) + turn;
+          bl.vx = Math.cos(angle) * R.stormBallSpeed;
+          bl.vy = Math.sin(angle) * R.stormBallSpeed;
         }
         bl.x += bl.vx / 100;
         bl.y += bl.vy / 100;

@@ -72,7 +72,7 @@ const {chromium}=require("playwright-core"), A=require("node:assert/strict");
    }
    await sound.music(0,false);
    return [...new Set(names)].sort();
- }),["超载","高压电流"]);
+ }),["破晓行军","追光疾驰"]);
  await p.selectOption("#speed","8");
  A.equal(await p.innerText("#speedText"),"8×");
  await p.click("#pause");
