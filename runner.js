@@ -6,7 +6,7 @@ function runner(code, label) {
  self.onmessage=({data:{s,seq}})=>{
   try{const a=__brain(s,__memory);
    if(!a||![a.dx,a.dy,a.angle].every(Number.isFinite)||![true,false,0,1].includes(a.fire))throw Error('应返回有限的 dx, dy, angle 和布尔 fire');
-   self.postMessage({seq,dx:a.dx,dy:a.dy,angle:a.angle,fire:!!a.fire});
+   self.postMessage({seq,dx:a.dx,dy:a.dy,angle:a.angle,fire:!!a.fire,mastery:a.mastery,ult:!!a.ult});
   }catch(e){self.postMessage({seq,error:String(e).slice(0,200)})}
  };`;
   const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));

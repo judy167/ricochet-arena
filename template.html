@@ -3,19 +3,21 @@
   <meta charset="utf-8" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'"
   />
-  <meta name="viewport" content="width=device-width, initial-scale=1" /><title>坦克大战</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" /><title>坦克大战 · Ricochet Arena</title>
   <style>
     :root {
       color-scheme: dark;
-      --base: #0d1114;
-      --deck: #1b2126;
-      --edge: #343c43;
-      --faint: #a8b1b7;
-      --white: #f4f6f7;
+      --base: #070b10;
+      --deck: #121922;
+      --deck-hover: #1d2835;
+      --edge: #273545;
+      --edge-hi: #3f556e;
+      --faint: #93a4b5;
+      --white: #f4f8fc;
       --gold: #ffcf4a;
-      --ink: #19160c;
+      --ink: #171308;
       --gap: clamp(8px, 1.5vw, 20px);
     }
     * {
@@ -26,7 +28,10 @@
     }
     body {
       margin: 0;
-      background: var(--base);
+      background:
+        radial-gradient(ellipse 75% 48% at 50% -8%, #162b40 0%, transparent 65%),
+        radial-gradient(ellipse 65% 42% at 50% 108%, #102030 0%, transparent 65%),
+        var(--base);
       color: var(--white);
       font:
         15px/1.4 "Segoe UI",
@@ -39,9 +44,10 @@
       align-items: center;
     }
     main {
-      width: min(calc(100vw - 2 * var(--gap)), max(310px, calc((100dvh - 212px) * 16 / 9)), 1680px);
+      width: min(calc(100vw - 2 * var(--gap)), max(310px, calc((100dvh - 228px) * 16 / 9)), 1680px);
       margin: auto;
       padding: 12px 0;
+      position: relative;
     }
     header,
     footer,
@@ -50,6 +56,7 @@
     .speed,
     .hud,
     .label,
+    .labelTop,
     .seatHead,
     .options,
     .modalHead,
@@ -67,8 +74,10 @@
       justify-content: space-between;
     }
     header {
-      height: 48px;
+      height: 50px;
       margin-bottom: 6px;
+      position: relative;
+      z-index: 20;
     }
     h1,
     h2 {
@@ -78,14 +87,27 @@
     }
     h1 {
       font-size: 23px;
-      transform: skew(-6deg);
+      transform: skew(-5deg);
+      text-shadow: 0 2px 14px #0009;
     }
     h1 canvas {
       width: 44px;
       height: 44px;
+      filter: drop-shadow(0 3px 8px #000a);
+    }
+    .badgeTitle {
+      font-size: 10.5px;
+      font-weight: 850;
+      letter-spacing: 0.1em;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: linear-gradient(135deg, #ffcf4a2a, #ff8f3a22);
+      color: var(--gold);
+      border: 1px solid #ffcf4a55;
+      transform: skew(5deg);
     }
     h2 {
-      font-size: 20px;
+      font-size: 19px;
     }
     button,
     input,
@@ -101,19 +123,28 @@
     }
     button,
     .speed {
-      height: 42px;
-      padding: 0 15px;
+      height: 40px;
+      padding: 0 14px;
       border: 1px solid var(--edge);
-      border-radius: 9px;
+      border-radius: 11px;
       justify-content: center;
-      background: var(--deck);
+      background: linear-gradient(180deg, #19232f, var(--deck));
+      box-shadow:
+        0 3px 10px #0005,
+        inset 0 1px 0 #ffffff0d;
       transition:
         background 0.16s,
-        transform 0.16s;
+        border-color 0.16s,
+        transform 0.14s,
+        box-shadow 0.16s;
     }
     button:not(:disabled):hover,
     .speed:hover {
-      background: #313b42;
+      background: linear-gradient(180deg, #223040, var(--deck-hover));
+      border-color: var(--edge-hi);
+      box-shadow:
+        0 4px 14px #0006,
+        inset 0 1px 0 #ffffff14;
     }
     button:not(:disabled):active {
       transform: scale(0.97);
@@ -127,75 +158,142 @@
       opacity: 0.42;
     }
     .square {
-      width: 42px;
+      width: 40px;
       padding: 0;
-      background: none;
-      border-color: transparent;
     }
     .primary {
-      background: var(--gold);
+      background: linear-gradient(180deg, #ffe27a, var(--gold));
       color: var(--ink);
       border: 0;
-      font-size: 16px;
-      font-weight: 800;
-      min-width: 158px;
-      box-shadow: inset 0 -3px #0002;
+      font-size: 15px;
+      font-weight: 850;
+      min-width: 156px;
+      box-shadow:
+        0 5px 20px #ffcf4a38,
+        inset 0 -3px #0000002a;
     }
     .primary:not(:disabled):hover {
-      background: #ffe185;
+      background: linear-gradient(180deg, #ffeda3, #ffd966);
+      box-shadow:
+        0 6px 24px #ffcf4a52,
+        inset 0 -3px #0000002a;
+    }
+    /* Non-blocking floating icon legend popover */
+    #guidePop {
+      position: absolute;
+      top: 52px;
+      right: 0;
+      width: min(360px, 92vw);
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #101821eb;
+      backdrop-filter: blur(12px);
+      border: 1px solid #354a60;
+      box-shadow: 0 16px 46px #000b;
+      z-index: 30;
+    }
+    #guideList {
+      display: grid;
+      gap: 7px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .gRow {
+      display: grid;
+      grid-template-columns: 22px 34px 1fr;
+      align-items: center;
+      gap: 6px;
+      color: #c8d5e2;
+    }
+    .gRow b {
+      color: var(--white);
+      font-weight: 750;
+    }
+    .gIc {
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #1a2634;
+    }
+    .gIc svg {
+      width: 14px;
+      height: 14px;
     }
     #stage {
       position: relative;
       isolation: isolate;
+      container-type: inline-size;
+      border-radius: 15px;
+      padding: 3px;
+      background: linear-gradient(135deg, #3a5269, #18232f 48%, #2e4358);
+      box-shadow:
+        0 18px 52px #000a,
+        0 0 0 1px #ffffff10 inset;
     }
     #field {
       display: block;
       width: 100%;
       aspect-ratio: 16/9;
-      border-radius: 10px;
-      background: #1d252d;
-      outline: 1px solid #465058;
+      border-radius: 12px;
+      background: #101e27;
+    }
+    #pausePill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 16px;
+      border-radius: 99px;
+      background: #0b121ad8;
+      border: 1px solid #ffcf4a88;
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
     }
     #banner {
       position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse, #080d12ed, #080d1288 62%, #080d1233);
+      inset: 3px;
+      background: radial-gradient(ellipse, #070c12f2, #070c1296 62%, #070c123c);
+      backdrop-filter: blur(3px);
       display: grid;
       place-content: center;
       justify-items: center;
       gap: 10px;
       text-align: center;
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 5%;
     }
     #banner svg {
       color: var(--gold);
       width: clamp(32px, 5vw, 72px);
       height: auto;
+      filter: drop-shadow(0 4px 18px #ffcf4a66);
     }
     #headline {
-      font-size: clamp(23px, 5vw, 72px);
+      font-size: clamp(23px, 5vw, 68px);
       font-weight: 900;
-      text-shadow: 0 4px 18px #000;
+      text-shadow: 0 4px 22px #000;
       overflow-wrap: anywhere;
       line-height: 1.18;
       max-width: 18em;
       animation: stamp 0.28s ease-out;
     }
     #banner.small #headline {
-      font-size: clamp(18px, 3vw, 36px);
+      font-size: clamp(18px, 3vw, 34px);
     }
     #banner.small svg {
       display: none;
     }
     #banner.small {
-      background: #0a0f1588;
-    }
-    #stage {
-      container-type: inline-size;
+      background: #0a0f158c;
     }
     #banner.long #headline {
-      font-size: clamp(14px, 4.7cqw, 48px);
+      font-size: clamp(14px, 4.7cqw, 46px);
       max-width: 100%;
       text-wrap: balance;
     }
@@ -222,74 +320,168 @@
       }
     }
     .hud {
-      height: 42px;
+      height: 50px;
       position: relative;
+      padding: 0 2px;
+    }
+    .metaBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 28px;
+      padding: 2px 4px 0;
+      flex-wrap: wrap;
+    }
+    .metaBar #round {
+      position: static;
+      transform: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #b7cadb;
+      letter-spacing: 0.02em;
     }
     .label {
       min-width: 0;
-      max-width: 40%;
+      max-width: 47%;
       font-weight: 700;
-      gap: 10px;
+      gap: 9px;
+      padding: 6px 11px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #141e29dd, #0e151ddd);
+      border: 1px solid color-mix(in srgb, var(--team) 28%, #253342);
+      box-shadow: 0 4px 14px #0004;
     }
     .label.right {
       flex-direction: row-reverse;
     }
-    .label span {
+    .labelInfo {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 78px;
+      max-width: 230px;
+    }
+    .label.right .labelTop {
+      flex-direction: row-reverse;
+    }
+    .labelTop {
+      gap: 5px;
+      line-height: 1.1;
+    }
+    .labelTop > span:first-child {
       min-width: 0;
       text-overflow: ellipsis;
       overflow: hidden;
       white-space: nowrap;
+      font-size: 13.5px;
+    }
+    .ammoTags {
+      display: inline-flex;
+      gap: 3px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .ammoTags em {
+      font-style: normal;
+      font-size: 10px;
+      font-weight: 850;
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.2;
+    }
+    .el-fire {
+      background: #ff6b3538;
+      color: #ffa273;
+      border: 1px solid #ff6b3599;
+    }
+    .el-ice {
+      background: #5cd6ff38;
+      color: #95ecff;
+      border: 1px solid #5cd6ff99;
+    }
+    .el-bolt {
+      background: #c084fc38;
+      color: #e4c2ff;
+      border: 1px solid #c084fc99;
+    }
+    .hpTrack {
+      height: 4.5px;
+      width: 100%;
+      background: #080e14;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .hpFill {
+      height: 100%;
+      width: 100%;
+      background: var(--team);
+      border-radius: 99px;
+      box-shadow: 0 0 8px var(--team);
+      transition: width 0.08s linear;
     }
     .label b {
-      font-size: 20px;
+      font-size: 19px;
       color: var(--team);
       line-height: 1;
+      min-width: 16px;
+      text-align: center;
+      text-shadow: 0 0 10px color-mix(in srgb, var(--team) 40%, transparent);
     }
     .label i {
       display: block;
-      width: 21px;
-      height: 11px;
+      width: 15px;
+      height: 10px;
       transform: skew(-20deg);
-      background: repeating-linear-gradient(90deg, var(--team) 0 5px, transparent 5px 8px);
+      background: repeating-linear-gradient(90deg, var(--team) 0 4px, transparent 4px 7px);
       flex: none;
-      margin: 0 2px;
+    }
+    .label.out {
+      opacity: 0.48;
+      filter: grayscale(0.4);
     }
     .label.out span {
       color: #859098;
       text-decoration: line-through;
-    }
-    .label.out i {
-      opacity: 0.45;
     }
     #round {
       position: absolute;
       left: 50%;
       transform: translateX(-50%);
       font-weight: 700;
-      color: var(--faint);
+      color: #b7c6d4;
       white-space: nowrap;
-      font-size: 14px;
+      font-size: 12.5px;
+      padding: 5px 14px;
+      border-radius: 99px;
+      background: #101822dc;
+      border: 1px solid #2b3c4d;
+      box-shadow: 0 4px 14px #0004;
     }
     footer {
-      margin-top: 6px;
-      gap: 12px;
+      margin-top: 8px;
+      gap: 10px;
     }
     .group {
       gap: 3px;
-      background: #161b20;
-      border-radius: 10px;
+      background: #0f161f;
+      border: 1px solid var(--edge);
+      border-radius: 11px;
       padding: 3px;
     }
     .group button {
-      height: 38px;
+      height: 34px;
       background: none;
       border: none;
+      box-shadow: none;
       color: var(--faint);
+      border-radius: 8px;
     }
     button[aria-pressed="true"],
     .options button[aria-pressed="true"] {
-      background: #364049;
+      background: #273748;
       color: var(--white);
+      border-color: var(--edge-hi);
     }
     .speed {
       position: relative;
@@ -308,33 +500,75 @@
     option {
       background: var(--deck);
     }
-    #live {
-      margin: auto;
-      color: var(--faint);
-      font-size: 14px;
+    #pause {
+      display: none;
+      min-width: 104px;
+    }
+    body.running #pause {
+      display: flex;
     }
     body.running #edit,
     body.running #start,
-    body.running #counts {
+    body.running #counts,
+    body.running #seedBox {
       display: none;
+    }
+    .seedBox {
+      display: flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid #2b4458;
+      background: #0d1a24;
+    }
+    .seedBox input {
+      width: 132px;
+      background: transparent;
+      border: 0;
+      outline: 0;
+      color: var(--white);
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .seedBox input::placeholder {
+      color: #6b889c;
+      font-family: inherit;
+    }
+    #seedTag {
+      display: none;
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 99px;
+      border: 1px solid #2a455a;
+      background: #0d1a24cc;
+      color: #9dc0d6;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      cursor: pointer;
+    }
+    #seedTag:hover {
+      border-color: var(--accent);
+      color: var(--white);
     }
     body.running footer {
       justify-content: center;
     }
     dialog {
-      padding: clamp(12px, 2.4vw, 26px);
-      width: min(760px, 96vw);
+      padding: clamp(14px, 2.4vw, 26px);
+      width: min(800px, 96vw);
       max-width: 96vw;
-      max-height: 96dvh;
+      max-height: 92dvh;
+      overflow-y: auto;
       color: var(--white);
-      background: #161c21;
-      border: 1px solid var(--edge);
+      background: linear-gradient(180deg, #16202b, #10171f);
+      border: 1px solid var(--edge-hi);
       border-radius: 18px;
-      box-shadow: 0 18px 100px #0008;
+      box-shadow: 0 24px 96px #000c;
     }
     dialog::backdrop {
-      background: #07090bc7;
-      backdrop-filter: blur(5px);
+      background: #04070bd8;
+      backdrop-filter: blur(6px);
     }
     .modalHead {
       margin-bottom: 14px;
@@ -356,14 +590,14 @@
     }
     .seat {
       min-width: 0;
-      background: #20272d;
-      border: 1px solid #354049;
-      border-radius: 12px;
-      padding: 14px;
+      background: #17212c;
+      border: 1px solid #2b3b4b;
+      border-radius: 13px;
+      padding: 13px;
     }
     .seat[data-state="ready"] {
-      background: color-mix(in srgb, var(--team) 5%, #1c2328);
-      border-color: color-mix(in srgb, var(--team) 35%, #283239);
+      background: color-mix(in srgb, var(--team) 6%, #16202a);
+      border-color: color-mix(in srgb, var(--team) 42%, #283644);
     }
     .seatHead {
       gap: 6px;
@@ -376,37 +610,43 @@
       flex: 1;
       min-width: 0;
       width: 100%;
-      padding: 8px 6px;
-      background: #10161bc4;
-      border-radius: 6px;
+      padding: 8px 8px;
+      background: #0c131ad4;
+      border-radius: 7px;
       border: 1px solid var(--edge);
       font-weight: 650;
     }
     .seat input::placeholder {
-      color: #aeb7bf;
+      color: #8293a4;
     }
     .seat .square {
       color: var(--faint);
       flex: none;
       width: 32px;
+      height: 32px;
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
     }
     .options {
-      gap: 6px;
-      margin: 12px 0 10px;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 11px 0 9px;
     }
     .options button {
-      flex: 1;
+      flex: 1 1 20%;
+      height: 34px;
       padding: 0 4px;
-      font-size: 14px;
-      background: #151c21;
+      font-size: 12.5px;
+      background: #111922;
     }
     .options button:last-child {
-      flex: 1.4;
+      flex: 1 1 100%;
     }
     .options button[aria-pressed="true"] {
       color: var(--team);
       border-color: var(--team);
-      background: #131a1f;
+      background: #0e161f;
     }
     .msg {
       display: flex;
@@ -414,12 +654,12 @@
       gap: 5px;
       min-height: 21px;
       color: var(--faint);
-      font-size: 13px;
+      font-size: 12.5px;
       overflow-wrap: anywhere;
     }
     .msg svg {
       flex: none;
-      width: 16px;
+      width: 15px;
     }
     .seat[data-state="ready"] .msg {
       color: var(--team);
@@ -429,27 +669,35 @@
     }
     @media (max-width: 640px) {
       h1 {
-        font-size: 19px;
+        font-size: 18px;
       }
-      header {
-        margin-bottom: 0;
+      .badgeTitle {
+        display: none;
       }
       .hud {
-        height: 34px;
+        height: 42px;
       }
       .label {
         gap: 5px;
-        font-size: 13px;
+        padding: 3px 6px;
+        font-size: 12px;
+      }
+      .labelInfo {
+        min-width: 52px;
       }
       .label b {
-        font-size: 16px;
+        font-size: 15px;
       }
       .label i {
-        width: 13px;
-        height: 9px;
+        width: 10px;
+        height: 8px;
       }
       #round {
-        font-size: 12px;
+        font-size: 10.5px;
+        padding: 2px 8px;
+        max-width: 44%;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .group button {
         padding: 0 8px;
@@ -470,127 +718,11 @@
       footer {
         gap: 6px;
       }
-      #edit {
-        padding: 0 10px;
-        font-size: 14px;
-      }
       #seats {
-        gap: 8px;
-      }
-      .seat {
-        padding: 8px;
-      }
-      .seat canvas {
-        width: 25px;
-        height: 25px;
-      }
-      .seatHead {
-        gap: 3px;
-      }
-      .seat .square {
-        width: 22px;
-      }
-      .seat input[type="text"] {
-        font-size: 13px;
-      }
-      .options {
-        flex-wrap: wrap;
-        margin: 6px 0;
-      }
-      .options button:last-child {
-        flex-basis: 100%;
-      }
-      .modalFoot {
-        margin-top: 10px;
-      }
-      .modalFoot span {
-        font-size: 12px;
-      }
-      .msg {
-        font-size: 12px;
-      }
-      .modalHead {
-        margin-bottom: 6px;
+        grid-template-columns: 1fr;
       }
       .primary svg {
         display: none;
-      }
-    }
-    @media (max-height: 500px) and (orientation: landscape) {
-      main {
-        width: min(98vw, calc((100dvh - 96px) * 16 / 9));
-        padding: 0;
-      }
-      header {
-        position: absolute;
-        top: 8px;
-        height: auto;
-        left: 0;
-        right: 4px;
-        align-items: flex-start;
-        pointer-events: none;
-      }
-      header h1 {
-        display: none;
-      }
-      header .actions {
-        margin-left: auto;
-        pointer-events: auto;
-        flex-direction: column;
-      }
-      #edit {
-        font-size: 0;
-        width: 42px;
-        padding: 0;
-        gap: 0;
-      }
-      main {
-        max-width: calc(100vw - 100px);
-      }
-      .hud {
-        height: 24px;
-      }
-      footer {
-        margin-top: 2px;
-      }
-      .group button {
-        padding: 0 6px;
-      }
-      .primary {
-        min-width: 0;
-        padding: 0 9px;
-      }
-      .speed svg {
-        display: none;
-      }
-    }
-    @media (max-width: 355px), (max-height: 340px) {
-      .group button {
-        padding: 0 5px;
-        font-size: 12px;
-      }
-      .primary {
-        padding: 0 5px;
-        font-size: 13px;
-      }
-      .speed {
-        padding: 0 2px;
-      }
-      footer {
-        gap: 3px;
-      }
-      footer .primary svg {
-        display: none;
-      }
-      .options button {
-        font-size: 12px;
-      }
-      .seat {
-        padding: 6px;
-      }
-      .seat canvas {
-        width: 20px;
-        height: 20px;
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -599,19 +731,120 @@
         transition: none !important;
       }
     }
+    main {
+      width:min(calc(100vw - 2 * var(--gap)), max(310px,calc((100dvh - 259px)*16/9)),1680px);
+      padding:6px 0;
+      container-type:inline-size;
+    }
+    h1 {white-space:nowrap}
+    .badgeTitle {display:none}
+    .mixer {
+      display:flex; align-items:center; background:var(--deck);
+      border:1px solid var(--edge); border-radius:11px; padding-right:12px;
+    }
+    #sound { background:none; border:0; box-shadow:none; height:36px }
+    #volume {accent-color:var(--gold); width:90px; margin:0; cursor:pointer; height:28px}
+    #seedTag {height:25px; min-width:0; max-width:42%; overflow:hidden; justify-content:start; display:block}
+    #round {overflow:hidden; text-overflow:ellipsis; min-width:0}
+    .metaBar {flex-wrap:nowrap}
+    .labelInfo {min-width:0; flex:1}
+    .label {min-width:15%}
+    #guidePop {max-height:calc(100dvh - 68px); overflow:auto}
+    html:is(:fullscreen,.theater) main { width:min(calc(100vw - 16px),max(310px,calc((100dvh - 211px)*16/9))) }
+    html:is(:fullscreen,.theater) :is(header,.hud) {height:42px}
+    html:is(:fullscreen,.theater) header {margin-bottom:0}
+    html:is(:fullscreen,.theater) footer {margin-top:3px}
+    html:is(:fullscreen,.theater) main {padding:2px 0}
+    @container (max-width:785px) {
+      .group button {padding:0 7px; font-size:13px}
+      .primary {min-width:105px; padding:0 8px}
+      footer {gap:6px}
+      .speed {padding:0 5px}
+      .speed svg, .primary svg {display:none}
+      .seedBox {min-width:0; flex:1}
+      .seedBox input {min-width:0; width:100%}
+    }
+    @container (max-width:590px) {
+      h1 {font-size:17px; gap:4px}
+      h1 canvas {width:32px;height:32px}
+      #edit {font-size:0; gap:0; padding:0; width:36px}
+      #volume {width:64px}
+      #sound,.actions button {width:34px;height:36px}
+      .mixer {padding-right:8px}
+      .metaBar #round {max-width:72%}
+      #seedTag {max-width:30%}
+      .label {gap:4px; min-width:29%}
+      .ammoTags em:not(:first-child) {display:none}
+      footer {display:grid;grid-template-columns:auto 1fr auto}
+      #counts {grid-column:1 / 3;justify-content:space-around}
+      #seedBox {grid-column:1 / 3; grid-row:2}
+      #start {grid-row:2;grid-column:3}
+      .speed {justify-self:stretch}
+      body.running footer {display:flex}
+      #guidePop {max-width:100%}
+    }
+    @container (max-width:359px) {
+      h1 canvas {display:none}
+      #volume {width:51px}
+      .group button {padding:0 5px}
+      #start {min-width:92px}
+    }
+    @media (max-height:620px) and (min-width:540px) {
+      html body main,html:is(:fullscreen,.theater) main {
+        width:min(100vw,calc((100dvh - 84px)*16/9 + 250px));
+        display:grid;grid-template-columns:112px minmax(0,1fr) 112px;
+        gap:0 8px; align-items:center; padding:0 4px;
+      }
+      main header,html:is(:fullscreen,.theater) main header {
+        grid-column:1; grid-row:1 / 5; height:auto; flex-direction:column; margin:0;
+      }
+      h1 {font-size:16px}
+      h1 canvas, .ammoTags {display:none}
+      .actions, main footer, body.running main footer {display:flex;flex-direction:column; align-items:center}
+      #edit,#start,.speed,#pause,.seedBox {width:106px; min-width:0; padding:0 4px; font-size:13px}
+      .actions .square {height:33px}
+      #volume {width:57px}
+      #edit svg, #start svg {display:none}
+      .metaBar {grid-column:2;grid-row:1;min-height:20px;padding:0}
+      .metaBar #round,#seedTag {font-size:10px;padding:1px 6px;height:19px}
+      #north {grid-column:2;grid-row:2}
+      #stage {grid-column:2;grid-row:3}
+      #south {grid-column:2;grid-row:4}
+      main .hud,html:is(:fullscreen,.theater) main .hud {height:28px}
+      .label {padding:1px 5px}
+      .labelTop > span:first-child,.label b {font-size:11px}
+      .labelInfo {gap:1px}
+      main footer {grid-column:3;grid-row:1/5}
+      #counts {display:grid;grid-template-columns:1fr 1fr}
+      #counts button {font-size:12px;padding:0 6px}
+      #guidePop {top:0;left:0;right:auto;max-width:80vw;max-height:70dvh}
+    }
   </style>
   <body>
     <main>
       <header>
-        <h1><canvas id="mark" width="100" height="100" aria-hidden="true"></canvas>坦克大战</h1>
+        <h1>
+          <canvas id="mark" width="100" height="100" aria-hidden="true"></canvas>坦克大战
+          <span class="badgeTitle">REFORGED</span>
+        </h1>
         <div class="actions" style="display: flex; gap: 6px">
-          <button id="sound" class="square" aria-label="静音"></button
-          ><button id="edit" aria-label="导入选手">导入选手</button>
+          <button id="guideBtn" class="square" aria-label="规则说明" aria-pressed="false"></button>
+          <div class="mixer">
+            <button id="sound" class="square" aria-label="静音"></button>
+            <input type="range" id="volume" min="0" max="100" value="50" aria-label="总音量">
+          </div>
+          <button id="fullscreen" class="square" aria-label="全屏"></button>
+          <button id="edit" aria-label="导入选手">导入选手</button>
+        </div>
+        <div id="guidePop" hidden>
+          <div id="guideList"></div>
         </div>
       </header>
-      <div class="hud" id="north"><span id="round"></span></div>
+      <div class="metaBar"><span id="round"></span><button id="seedTag" type="button" title="点击复制本局/系列赛裁判种子"></button></div>
+      <div class="hud" id="north"></div>
       <div id="stage">
         <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地"></canvas>
+        <div id="pausePill" hidden>已暂停 · 按空格继续</div>
         <div id="banner" role="status" hidden><div id="headline"></div></div>
       </div>
       <div class="hud" id="south"></div>
@@ -619,8 +852,10 @@
         <div class="group" id="counts" role="group" aria-label="比赛局数">
           <button data-count="11" aria-pressed="true">11 局</button
           ><button data-count="21" aria-pressed="false">21 局</button
-          ><button data-count="31" aria-pressed="false">31 局</button>
+          ><button data-count="31" aria-pressed="false">31 局</button
+          ><button data-count="51" aria-pressed="false">51 局</button>
         </div>
+        <label class="seedBox" id="seedBox" title="输入自定义裁判种子/赛盐可完全复现整组系列赛；留空则每局真随机"><input id="seedInput" type="text" maxlength="32" placeholder="裁判种子(留空随机)" aria-label="裁判种子" /></label>
         <label class="speed"
           ><select id="speed" aria-label="比赛速度">
             <option value="0.5">0.5×</option>
@@ -629,9 +864,11 @@
             <option value="4">4×</option>
             <option value="8">8×</option>
           </select></label
+        ><button id="pause" aria-pressed="false"></button
         ><button id="start" class="primary">开始比赛</button>
       </footer>
     </main>
+
     <dialog id="editor" aria-labelledby="rosterTitle">
       <div class="modalHead">
         <h2 id="rosterTitle">导入选手</h2>
@@ -643,6 +880,7 @@
         ><button id="apply" class="primary" disabled>完成导入</button>
       </div>
     </dialog>
+
     <script>
       /*LIB*/
     </script>

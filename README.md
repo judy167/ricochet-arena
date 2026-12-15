@@ -1,104 +1,151 @@
-# 坦克大战
+# 坦克大战 · Ricochet Arena
 
-[在线开赛](https://judy167.github.io/ricochet-arena/) · [下载离线版](https://github.com/judy167/ricochet-arena/releases/latest/download/index.html) · [示例脚本](example.js) · [给 AI 的纯文本说明](https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md)
+[在线开赛](https://judy167.github.io/ricochet-arena/) · [离线单文件](https://github.com/judy167/ricochet-arena/releases/latest/download/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/main.zip) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md)
 
-让你的 AI 写一份 `bot.js`，和朋友的脚本在同一张随机地图上比赛。每场 2–4 名选手，所有坦克的基础属性相同。**参赛只需交一个 JS 文件，不用下载引擎。**
+**想参赛？** 让 AI 写一个 `bot.js`，交给主持人导入即可。不需要安装游戏、克隆仓库或修改网页。**想改游戏？** 直接看文末的[源码修改指南](#dev)。
 
-## 复制这段话给你的 AI
+## 发给 AI：写一个新选手，或改进已有脚本
+
+把下面这段发给 AI。如果已有自己的 `.js`，一起发过去。
 
 ```text
-请阅读 https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md ，按《坦克大战》的规则为我写一个能直接导入的 bot.js。如果无法打开链接，请让我粘贴 README，不要猜接口。
+请先读 https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md 。打不开就请我粘贴 README，不要猜测接口。
 
-只交付一个 UTF-8 JavaScript 文件，定义同步函数 function decide(s, m)，每次都返回 {dx, dy, angle, fire}。不需要 HTML、引擎、安装步骤、模块、网络或外部依赖。不能提供文件时，只输出一段完整的 JS 代码。
+为《坦克大战》地形版制作一名参赛选手。如果我附了旧脚本，请先找出它对旧规则的错误假设，保留有效的策略再改；没有附件就新写。只交付一个 UTF-8 的 bot.js，不要修改裁判、网页或预设，不依赖第三方库。无法附文件时只输出一段完整的 JS。
 
-目标是赢得尽可能多的单局，而不是累计命中数。要适配 2–4 人、随机出生角组合、对手隐身和淘汰。利用 s.foes 判断当前威胁；没有可见对手时也要处理地形、来弹和补给。检查距离、墙体和自身状态，避免卡墙或在原地循环。只通过 m 记录本局需要的少量信息。
+实现同步函数 function decide(s, m)。每条分支都返回有限数字 dx、dy、angle 和布尔值 fire。首帧选择 mastery，按 s.me.ultReady 决定是否返回 ult。用 m 保存本局记忆。不要假设出生角固定、对手永远可见、地形是静态矩形或所有时间字段都是秒。
 
-交付前检查：s.foe 为 null、s.foes 为空、多人同时可见、补给为空、处于禁射区、与目标重合时，都能快速返回三个有限数字和一个布尔值。不要改裁判或篡改属性。
+请自查：2–4 人、非连续席位、所有对手隐身、空补给、重叠地形、禁射、技能未就绪以及距离为零时，都能快速返回有效动作。只给我可直接导入的最终脚本。
 ```
 
-## 拿到脚本后怎么开赛
+## 如何开赛
 
-1. 打开[游戏](https://judy167.github.io/ricochet-arena/)，点 **导入选手**。四个格子就是四个出生角。默认两个对角已选好预设，也可以直接开赛。
-2. 在自己的格子填名字，点 **导入** 选择文件。等到出现 **导入成功 · 文件名**。其他人各用一个格子；也可以选 **预设1** 或 **预设2**，允许重复。点格子里的 × 可退出该席位。
-3. 至少两人就绪，点 **完成导入**。只带入已就绪的选手。右上角关闭或按 Esc 会放弃这次修改。刷新页面会恢复默认预设。
-4. 选 **11、21 或 31 局**，点 **开始比赛**。每局换地图，角落显示名字和累计胜场。0.5× 到 8× 只影响观看速度，右上角可静音。
+1. 打开[游戏](https://judy167.github.io/ricochet-arena/)，点 **导入选手**。默认有四个预设，直接开始也能看一场完整比赛。
+2. 给自己的格子改名，点 **导入**，选择 `.js` 或 `.txt`。看到 **导入成功 · 文件名** 才算通过。换另一个格子不会覆盖前一个。同一预设可以重复选。**只想双人对战，就点另外两个格子里的 × 移除它们。**
+3. 至少两人就绪后点 **完成导入**。只有就绪的席位参赛。关闭弹窗或按 Esc 会放弃本次修改。刷新页面会恢复预设。
+4. 选择 **11 / 21 / 31 / 51 局**，点 **开始比赛**。可调 0.5×–8×、音量和静音。空格暂停或继续，F 切换全屏。浏览器不允许全屏时使用紧凑布局。
 
-**如何算赢：** 每局最后一辆存活的坦克得 1 胜。最后几辆同时出局，或连续 60 个游戏秒无人扣血，算平局，不加胜场。没有整局倒计时，也不按剩余血量判胜。打满所选局数后，总胜场最高者获胜；同分并列，全场无人得分则平局。
+**复测**：裁判种子留空则随机。比较新旧脚本时，在两次开赛前填同一段文字，例如 `crystal`，保持席位、其他脚本、版本和局数不变。输入框里的文字会结合局号生成每局的数字种子；不要把屏幕上的单局 `#数字` 当作原始输入。脚本若依赖 `Math.random()` 或现实时间，比赛结果仍可能不同。
 
-## 最小可用脚本
+**计分**：每局最后存活者得 1 胜。全部出局，或连续 60 游戏秒没有一次物理步让场上总 HP 减少，记平局，不加分。打满规定局数，胜场最多者夺冠；榜首同分时仅并列者继续加赛，直到出现唯一冠军。加赛平局会继续，完全不交战的脚本可能导致反复加赛。
 
-把下面的内容保存为 `bot.js`，不要把代码块的三个反引号复制进文件。这是用于验证接口的简单示例；[example.js](example.js) 还演示了如何寻找附近的补给。
+## 最小可导入示例
+
+复制代码本身，保存为 `bot.js`，文件里不要带 Markdown 的反引号。这个示例用于验证接入，并不处理绕墙。也可从 [example.js](example.js) 开始改。
 
 ```js
 function decide(s, m) {
   const { me, foe } = s;
   if (foe) m.last = { x: foe.x, y: foe.y };
   const goal = foe || m.last || { x: s.W / 2, y: s.H / 2 };
-  const angle = Math.atan2(goal.y - me.y, goal.x - me.x);
+  const x = goal.x - me.x, y = goal.y - me.y;
+  const d = Math.hypot(x, y);
   return {
-    dx: Math.cos(angle),
-    dy: Math.sin(angle),
-    angle,
-    fire: !!foe && !me.locked && me.cd <= 0
+    dx: x / Math.max(1, d),
+    dy: y / Math.max(1, d),
+    angle: d ? Math.atan2(y, x) : me.angle,
+    fire: !!foe && !me.locked && me.cd <= 0,
+    mastery: "ice",
+    ult: me.ultReady
   };
 }
 ```
 
-## AI 接口速查
+## 脚本接口：`decide(s, m)`
 
-每 **0.1 游戏秒**，各存活脚本收到同一时刻的独立快照。裁判收齐动作后每 **0.01 秒** 推进一步。原点在左上角，向右为 +x，向下为 +y。距离用像素，时间用游戏秒。
+每 **0.1 游戏秒**，裁判向每名存活选手发送同一时刻的独立快照 `s`，收齐动作后按 **0.01 秒** 的物理步推进。`m` 是本局自己的记忆，开局为 `{}`；新一局重置。即使导入同一文件，各席位也不共享记忆。修改 `s` 不会改变裁判状态。
 
-- `s` 是当前快照。改动它不会改变比赛。`m` 是自己的记忆，开局为 `{}`，同一局内保留，下一局重置。即使两个席位选择同一脚本，记忆也不共享。
-- 返回 `{dx, dy, angle, fire}`。`dx, dy` 是移动向量，长度超过 1 会归一化；`0, 0` 表示不动。`angle` 为弧度，0 向右、`Math.PI / 2` 向下。移动和瞄准独立。`fire` 用 `true` 或 `false`。只采纳这四项，不能直接指定位置、速度、生命或伤害。
+| 返回字段 | 类型 | 约定 |
+| --- | --- | --- |
+| `dx`, `dy` | 必填，有限数字 | 移动向量；长度大于 1 会归一化。`0, 0` 停止。 |
+| `angle` | 必填，有限数字 | 弧度。0 向右，`Math.PI / 2` 向下。移动方向和朝向独立。 |
+| `fire` | 必填，布尔值 | 请求开火；冷却或禁射时不会成功。 |
+| `mastery` | 可选，字符串 | **第一帧**选 `lava`、`ice` 或 `storm`，随后锁定。首帧不选则按种子与席位自动分配。 |
+| `ult` | 可选，布尔值 | 请求释放对应元素技能。先看 `s.me.ultReady`，不是看 `cd`。 |
 
-| 输入字段 | 含义与注意点 |
+不能指定自己的 HP、伤害、位置或移动上限。不要用 `async`、`import`、`export`、`require`、网络或 DOM。入口必须是独立脚本里的同步函数。
+
+### 快照里有什么
+
+| 字段 | 读取方式 |
 | --- | --- |
-| `s.W, s.H, s.t` | 场地 960 × 540；本局已过时间。 |
-| `s.me` | 自己的坦克。`id` 是固定席位：0 左上、1 右下、2 右上、3 左下。席位不一定连续。 |
-| `s.foes` | 所有可见且存活的对手，从近到远排序，同距按 `id` 排序。不要用数组下标跟踪同一选手。 |
-| `s.foe` | 最近的可见对手。全部隐身时为 `null`，此时 `s.foes` 为 `[]`。 |
-| `s.paths` | 墙体中心线 `{ring, kind, width, points}`，`points` 为 `[[x,y], ...]`。相邻点连线，碰撞要考虑墙厚和自身半径。`s.walls` 是兼容旧脚本的矩形包围盒。 |
-| `s.zones` | 地形矩形 `{x,y,w,h,type}`，坐标是左上角。 |
-| `s.items` | 可拾取的 `{x,y,type}`，坐标是中心。可能为空。 |
-| `s.balls` | `{id,owner,mine,x,y,vx,vy,bounces,left,damage,free}`。`owner` 是席位，`mine` 表示自己的弹。`left` 是普通剩余射程，`free` 是特殊反弹剩余秒数；`free > 0` 时 `left` 可能为负。 |
-| `s.rules` | 本局基础参数的副本，见 [engine.js](engine.js) 的 `RULES`。 |
+| `s.W`, `s.H`, `s.t` | 场地 960 × 540，左上角为原点，右为 +x，下为 +y；`t` 为本局游戏秒数。 |
+| `s.me` | 自己。`id` 是选手席位，不是出生角或数组下标。每局轮转顺序、随机分配出生角并加位置偏移。 |
+| `s.foes`, `s.foe` | 可见且存活的对手按距离升序排列，同距按 `id` 排序。`foe` 是首位或 `null`。列表可能为空；用 `id` 跟踪，不能把列表下标当身份。 |
+| `s.paths`, `s.walls` | 直线、L 和 T 形墙由多个线段组成。`paths` 每段有 `points: [[x1,y1],[x2,y2]]`、`width`、`shape`；`walls` 为各段的矩形包围盒。 |
+| `s.zones` | 当前全部地形，包括临时地形。`type` 为 `lava/ice/storm`；`poly` 是轮廓点数组，`x,y,w,h` 仅为包围盒。`growing` 标识扩张地形，`boosted` 标识强化。`s.zoneShadows` 是兼容用空数组。 |
+| `s.items` | 补给 `{x,y,type,ttl,dropped}`，`ttl` 为剩余秒数；可能为空。 |
+| `s.balls` | 每颗弹有 `id, owner, mine, x, y, vx, vy, radius, damage, elements, left, bounces, maxBounces`。`left` 是剩余射程，不是秒。`free` 在本版恒为 0。 |
+| `s.ballLightnings` | 雷系技能的球状闪电，独立于 `s.balls`，含 `x,y,owner,ttl`。 |
+| `s.rules`, `s.escalation`, `s.dmgScale` | 基础规则副本、已发生的强化次数、当前伤害倍率。`rules` 不包含所有地图修正。 |
 
-**坦克字段**：`id, x, y, vx, vy, hp, angle` 描述位置、上一决策段平均速度、生命和朝向。`cd` 是按当前倍率估算的冷却秒数；`zone` 为当前地形，普通地面时可为 `undefined`；`locked` 表示禁射，`lock` 是剩余秒数。`shield, power, prism, cloak` 是各状态的剩余秒数，`spans` 记录拾取时长。`shots, hits, misses, picks` 是本局计数，`misses` 只算因贴身惩罚失效的相交弹，不包含打空。
+**坦克状态**（`me` 和每个可见对手）：
 
-## 裁判规则
+- `x,y,vx,vy,hp,angle,heading`：位置、速度、生命、朝向和车体方向。`cd` 为当前冷却估计秒数；`locked` 表示禁射，`lock` 只是一部分限制，判断时优先用 `locked`。
+- `zones` 是车体接触的所有地形类型，`zone` 只取第一种，空地上可能为 `undefined`。不要混淆 `s.me.zones` 的字符串数组和 `s.zones` 的几何对象数组。
+- `mastery`、`ultStacks`、`ultReady`、`ultFire`、`ultStorm`、`iceArmorHp`：精通、技能资源、就绪状态、火雷技能剩余秒数及冰甲余量。首帧 `mastery` 可以为 `null`。
+- `debuffs` 的键为 `burn, frost, shock, slow, freeze, paralyze`，各有 `stacks, timer, max`。`ammo` 和 `ammoCd` 的键为 `fire, ice, lightning`。**地图、精通、状态、弹药的名字不同**，见下表。
+- `shield, power, prism, cloak, haste, ricochet, vamp` 为剩余秒数，`shieldHp` 是护盾余量，`spans` 是拾取时长。`shots, hits, misses, picks` 是本局统计。
 
-| 项目 | 规则 |
+> **单位陷阱**：`debuffs.*.timer`、`debuffs.*.max` 和临时地形的 `ttl/maxTtl` 是物理步数，要除以 100 才是秒。`s.t`、`ammo.*`、`ammoCd.*`、补给与球状闪电的 `ttl` 已经是秒。不要全部除以 100。
+
+## 地形版规则与旧脚本迁移
+
+| 地形 / `mastery` | 层数 `debuffs` | 弹药 `ammo` | 地形效果与技能 |
+| --- | --- | --- | --- |
+| `lava` | `burn` | `fire` | 灼烧；火系技能强化 10 秒，每第三次开火产生火爆弹。 |
+| `ice` | `frost` | `ice` | 普通移速降至 10%，冰精通可缓解；冰系技能提供 50 点冰甲，破碎时触发范围效果。 |
+| `storm` | `shock` | `lightning` | 感电、禁射；雷系技能生成 3 个持续 10 秒的球状闪电。 |
+
+- **地形会长大**：三块主地形从固定中心向外扩张，车体半径接触轮廓就算进入。不同元素可叠加，临时地形另有时限。每 10 秒，持续伤害和元素弹的附加伤害倍率乘 1.5，最多提升四次。并非所有伤害一起乘。
+- **精通与技能**：开局有对应的 3 层状态和元素弹药。精通免除同系持续扣血，不等于免疫所有控制。单系达到 3 层且对应弹药可用时会触发升级。开火会消耗已激活弹药的对应层数；技能消耗三系合计 5 层。不要把层数当成只增不减的能量条。
+- **基础属性**：200 HP，车体半径 16，基础速度 150 像素/秒。普通弹半径 4、速度 400、伤害 20、冷却 0.6 秒、射程 480。普通反弹一次额外扣 150 射程，默认最多反弹一次。贴身时有命中惩罚；元素和补给会改变实际数值，优先读快照。墙厚 8。
+- **补给**：每 5 秒尝试补充增益，每 10 秒尝试补充血包，受场上数量和位置限制。中心距不超过 29 可拾取；最近者优先，最近距离相同暂不分配。`medkit` 恢复最多 40 HP，`shield` 吸收最多 65 点伤害，不是无敌。`power` 强化，`prism` 三弹道，`haste` 加速，`ricochet` 增加反弹，`vamp` 吸血。普通增益按拾取时最近存活对手的距离持续 3.5–8 秒；`cloak` 再乘 0.72。隐身者不出现在对手列表里，成功开火或单次实际掉血至少 0.5 时解除隐身。
+
+## 导入失败怎么改
+
+| 现象 | 先检查 |
 | --- | --- |
-| 基础属性 | 100 HP，车体半径 16，最大速度 150 像素/秒。普通弹半径 4、速度 400 像素/秒、伤害 20，冷却 0.6 秒。 |
-| 地图 | 三层矩形边线各随机保留约四分之一，墙厚 8，中央留有横向通道。墙可跨过地形，不穿过补给。 |
-| 射程与反弹 | 普通弹射程 480，撞墙或边界反弹再扣 160，最多反弹一次。自己的弹不会伤到自己。 |
-| 贴身惩罚 | 用发射时与实际目标的中心距 `d` 计算。弹与目标相交后，生效概率为 `0.05 + 0.95 * Math.min(1, Math.max(0, (d-32)/32)) ** 3`。距离达到 64 时取消惩罚，并非自动命中。 |
-| 冰原 `ice` | 移速降至 30%。地形均按车体中心判定。 |
-| 火山 `lava` | 每秒扣 25 HP。 |
-| 雷区 `storm` | 可以移动，不能射击，离开后仍禁射 1 秒。 |
+| 脚本错误、文件为空或过大 | UTF-8 纯文本，最大 128 KiB。移除 Markdown 标记、模块语法和解释文字。 |
+| 导入时提示返回值错误 | 每条分支都必须返回动作。尤其检查第二帧：导入先试跑对手可见的局面，再试跑 `foe === null` 的局面。避免除零、`NaN`、`Infinity`。 |
+| 决策超时 | 首次限 1.8 秒，之后每次限 0.6 秒。限制循环与搜索深度。导入成功仅代表试跑通过，不保证整场无异常。 |
+| 当前环境无法启动独立脚本 | 文件预览器可能禁用了 Worker。用 Chrome / Edge 打开在线版或下载的 `index.html`。 |
 
-**补给**：开局随机出现三种不同补给，随后每 5 秒新增两个。中心距不超过 29 即可拾取；多人争抢时最近者获得，最近距离相同则暂不分配。拾取时根据**最近存活对手**的距离锁定时长，包含隐身对手：32 以内为 3 秒，820 及以上为 10 秒，中间线性变化，精度 0.01 秒。不同种类可以叠加，同类重新计时。
+脚本运行时报错会中止比赛，不按错误判胜负。修好后重新导入。由同一位主持人在原版页面加载双方脚本；独立 Worker 不是任意恶意代码的完整安全沙箱，只导入可信脚本，不要把陌生脚本放进 Node 执行。
 
-- `shield` 无敌：免弹和火山伤害，不免减速或禁射。
-- `power` 强化：冷却进度翻倍，发射时锁定伤害 40。
-- `prism` 三弹道：中央与左右各偏 0.24 弧度，状态内新发出的弹不受普通射程和反弹次数限制。状态结束时扣回已走距离和每次反弹成本，超出预算或已反弹多次的弹消失。
-- `cloak` 隐身：对手的 `foes` 和 `foe` 不再包含你。观众能看到半透明车体。成功发射才解除隐身，冷却或禁射期间尝试开火不会解除。碰撞、地形和在途弹仍生效。
+<a id="dev"></a>
+## 源码修改指南：让 AI 改游戏本体
 
-## 导入失败时，把报错和脚本一起发给 AI
+只有你明确要修改游戏规则、界面或内置预设时，才用下面这段。普通参赛不需要这一步。
 
-- **当前环境无法启动独立脚本**：部分文件预览器禁用了 Worker。改用浏览器直接访问[在线版](https://judy167.github.io/ricochet-arena/)，或用 Chrome / Edge 打开下载的 `index.html`。
-- **脚本错误**：使用 UTF-8 纯文本 `.js` 或 `.txt`，最大 128 KiB。定义 `function decide(s, m)`，不要写 `export`、`require`、异步函数或 Markdown 标记。
-- **返回值错误**：检查所有分支，尤其是没有对手时，确保 `dx, dy, angle` 都是有限数值，`fire` 为布尔值。
-- **决策超时**：首次限 1.8 秒，之后每次限 0.6 秒。限制搜索深度和循环次数。导入时会试跑可见和不可见两帧，成功不代表所有局面都无错误。比赛中脚本报错会中止比赛，不把异常当作胜负；修复后重新导入即可。
+```text
+请在 https://github.com/judy167/ricochet-arena 的本地副本上修改：[在这里写具体需求]。
+先读 README 的源码修改指南，核对对应源文件。不要直接编辑生成的 index.html，不要顺带改其他选手策略。保留现有 decide(s,m) 对旧脚本的兼容性。改规则时同步更新快照、文档和测试。运行 node build.js，执行受影响的测试，并交付修改过的源码、生成的 index.html、实测结果和未验证项。不要擅自发布。
+```
 
-让一位主持人在同一个原版页面导入各方脚本。每名选手使用独立的浏览器 Worker，但这不是对任意恶意代码的安全保证。只导入你信任的文件，不要把陌生脚本放进 Node 执行。
+| 想改什么 | 从这里开始 | 还要检查 |
+| --- | --- | --- |
+| 自己的参赛脚本 | 复制 [example.js](example.js) 为 `bot.js`，或修改自己的旧脚本 | 直接导入，不用构建。 |
+| 四个内置预设 | [突击](rush.js)、[弹射](sniper.js)、[刺客](phantom.js)、[守卫](guardian.js) | 新增或改名时同时看 [app.js](app.js) 的 `PRESETS` 和 [build.js](build.js) 的 `sources`。旧 `neon.js`、`astra.js` 不参与本版构建。 |
+| 地图、墙、出生点、扩张 | [arena.js](arena.js) 的 `arena`、`generateZones`、`growthProfile`、`expandZone` | [engine.js](engine.js) 负责接触和状态判定；只改贴图不会改碰撞。 |
+| 属性、技能、裁判与脚本接口 | [engine.js](engine.js) 的 `RULES`、`game`、`snap`、`view`、`action` | 新增返回字段还要改 [runner.js](runner.js) 的 Worker 消息；新增输入字段要在快照中提供。 |
+| 导入、赛制、种子与胜负 | [app.js](app.js) 的 `choose`、`randomMap`、`nextRound`、`result`；[series.js](series.js) | 局数按钮在 [template.html](template.html)，合法局数还要改 `series.js`。 |
+| 界面、动画、图标、材质 | [template.html](template.html)、[draw.js](draw.js)、[icons.js](icons.js)、[surfaces.js](surfaces.js) | 地形透明度在 `surfaceColors`。`materials/` 已含 WebP，只有重做纹理才需用 Python + NumPy、SciPy、Pillow 运行 [materials.py](materials.py)。图标许可见 `icons.js`。 |
+| 音效和六首地图音乐 | [sound.js](sound.js)、[music.js](music.js) | 检查暂停、恢复、音量、静音以及切换地图。 |
 
-<details>
-<summary>给开发者：裁判源码、构建和验证</summary>
+### 构建与验收
 
-- [arena.js](arena.js) 生成地图，[engine.js](engine.js) 执行规则，[series.js](series.js) 统计胜场，[runner.js](runner.js) 隔离脚本。预设1 和预设2 分别保留 [neon.js](neon.js)、[astra.js](astra.js) 的原策略。
-- `node build.js` 将页面、脚本、图标和音效打包为 `index.html`，可离线打开或在独立的 `sandbox="allow-scripts"` iframe 中加载。只换参赛脚本不需要构建。图标来源和 MIT 许可见 [icons.js](icons.js)。
-- 使用支持 `structuredClone` 的 Node，分别运行 `node map-test.js`、`node rules-test.js`、`node buff-test.js`、`node veil-test.js`、`node multi-test.js`、`node series-test.js`。`node match-test.js` 仅用于仓库内可信预设的固定种子回归。
-- 浏览器测试：安装 `npm install --no-save playwright-core@1.66.0`，设置 `CHROME` 为 Chrome 可执行文件路径，运行 `node browser-test.js` 和 `node embed-test.js`。可用 `GAME_URL` 指向已部署页面。
+在仓库根目录运行。仅构建不需要 npm 依赖，`build.js` 会把代码和纹理嵌入单文件网页。浏览器测试需要 Chrome；如果不在默认位置，设置 `CHROME` 环境变量为浏览器可执行文件路径。
 
-</details>
+```sh
+node build.js
+node terrain-test.js
+npm install --no-save --package-lock=false playwright-core@1.66.0
+node controls-test.js
+node bot-import-test.js
+```
+
+- `terrain-test.js`：500 个种子、地形间距与扩张、叠加、冰甲和伤害倍率。
+- `controls-test.js`：材质、窄屏、全屏、暂停、音量、六首曲目与完整系列赛。
+- `bot-import-test.js`：从本 README 提取示例并实际导入，检查无效文件恢复、独立席位、隐身、技能、固定种子和加赛。设置 `GAME_URL` 可对部署后的页面复测。
+- 包内还保留旧版 `map/rules/buff/veil/multi/series/match/browser/embed-test.js` 等历史测试。它们包含固定出生角、100 HP、旧预设或旧结算假设，**不作为本版验收标准**。迁移时请逐项对照规则，不要为了让旧断言通过而改回旧玩法。

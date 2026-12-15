@@ -21,12 +21,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.*/
 const symbols = {
+  expand:"M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5",
+  shrink:"M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5",
   volume:
     "M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5",
   "volume-off":
     "M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464 M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615 M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664 M3 3l18 18",
   "player-play-filled":
     "M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z",
+  pause: "M6 5h4v14h-4z M14 5h4v14h-4z",
   trophy:
     "M8 21l8 0 M12 17l0 4 M7 4l10 0 M17 4v8a5 5 0 0 1 -10 0v-8 M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
   upload: "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 9l5 -5l5 5 M12 4l0 12",
@@ -46,7 +49,18 @@ const symbols = {
     "M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7 M10 10l.01 0 M14 10l.01 0 M10 14a3.5 3.5 0 0 0 4 0",
   "arrows-split": "M21 17h-8l-3.5 -5h-6.5 M21 7h-8l-3.495 5 M18 10l3 -3l-3 -3 M18 20l3 -3l-3 -3",
   "arrow-up-right": "M17 7l-10 10 M8 7l9 0l0 9",
+  skull:
+    "M12 4c4.418 0 8 3.358 8 7.5c0 1.901 -.755 3.637 -2 4.96l0 2.54a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-2.54c-1.245 -1.322 -2 -3.058 -2 -4.96c0 -4.142 3.582 -7.5 8 -7.5z M10 17v3 M14 17v3 M9 11m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 11m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+  cross: "M12 5v14 M5 12h14",
+  wind: "M5 8h8.5a2.5 2.5 0 1 0 -2.34 -3.24 M3 12h15.5a2.5 2.5 0 1 1 -2.34 3.24 M4 16h5.5a2.5 2.5 0 1 1 -2.34 3.24",
+  ricochet: "M4 17l6 -10l6 10l4 -6 M16 11h4v4",
+  heart:
+    "M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572",
+  freeze:
+    "M12 3l8 4.5v9l-8 4.5l-8 -4.5v-9l8 -4.5 M12 12l8 -4.5 M12 12v9 M12 12l-8 -4.5",
+  slow: "M12 5v14 M7 14l5 5l5 -5 M7 9l5 5l5 -5",
+  info: "M12 9h.01 M11 12h1v4h1 M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18",
 };
 function icon(key) {
-  return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="${key.endsWith("filled") ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[key]}"/></svg>`;
+  return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="${key.endsWith("filled") || key === "pause" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[key]}"/></svg>`;
 }
