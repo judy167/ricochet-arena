@@ -3,7 +3,7 @@ const sound = (() => {
   let ctx, effects, noise, player;
   const channels = {
     music: { volume: .5, previous: .5, trim: .415 },
-    effects: { volume: .5, previous: .5, trim: .50 },
+    effects: { volume: .5, previous: .5, trim: 1.0 },
   };
   function setVolume(key, value) {
     const channel = channels[key];
@@ -31,7 +31,15 @@ const sound = (() => {
         limiter.ratio.value=14;
         limiter.attack.value=.002;
         limiter.release.value=.12;
-        mix.connect(limiter).connect(ctx.destination);
+        // Leave normal signals untouched and round off simultaneous transients.
+        const headroom = ctx.createGain(), peaks = ctx.createWaveShaper();
+        headroom.gain.value = .25;
+        peaks.curve = Float32Array.from({length: 4097}, (_,i) => {
+          const x = (i - 2048) / 512;
+          if (Math.abs(x) <= .74) return x;
+          return Math.sign(x) * (.74 + .21 * Math.tanh((Math.abs(x)-.74) / .21));
+        });
+        mix.connect(limiter).connect(headroom).connect(peaks).connect(ctx.destination);
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.5), ctx.sampleRate);
         const wave = noise.getChannelData(0);
         for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1;
@@ -78,19 +86,19 @@ const sound = (() => {
     next.set(kind, ctx.currentTime + (kind === "bounce" ? 0.14 : kind === "hit" ? 0.115 : 0.085));
     switch (kind) {
       case "shot":
-        tone(245, 54, 0.15, 0.34, "triangle");
-        tone(2100, 1, 0.07, 0.16, "noise");
+        tone(245, 54, 0.18, 0.47, "triangle");
+        tone(2600, 1, 0.095, 0.24, "noise");
         break;
       case "hit":
         tone(145, 38, 0.24, 0.55);
-        tone(1250, 1, 0.21, 0.38, "noise");
+        tone(1700, 1, 0.21, 0.45, "noise");
         break;
       case "ko":
         tone(110, 30, 0.48, 0.68);
         tone(850, 1, 0.46, 0.6, "noise");
         break;
       case "bounce":
-        tone(1260, 760, 0.085, 0.11);
+        tone(1260, 760, 0.10, 0.16);
         break;
       case "pick":
         tone(660, 830, 0.14, 0.24);

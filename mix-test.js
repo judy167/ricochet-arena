@@ -64,8 +64,8 @@ const A = require("node:assert/strict"),
     });
     console.log(JSON.stringify(result));
     A(
-      result.tracks.every((t) => t.db >= result.effects.db - 1),
-      "music masked",
+      result.tracks.every((t) => result.effects.db >= t.db - 1 && result.effects.db <= t.db + 5),
+      "dense combat effects should be audible alongside the music",
     );
     A(result.fast.peak < 1 && result.full.peak < 1, "clipping");
   } finally {
