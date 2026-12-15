@@ -29,45 +29,35 @@ function arena(seed) {
       [70, 270],
       [890, 270],
     ];
-  // Cut independent gates from each side. Keep corners anchored, not loose shards.
-  function side(ring, x, y, dx, dy, length, gates) {
-    const kept = gates ? Math.round(length * (0.43 + 0.12 * rng())) : length;
-    const split = (total, n, min) => {
-      if (!n) return [];
-      const weights = Array.from({ length: n }, () => 0.15 + rng()),
-        sum = weights.reduce((a, b) => a + b, 0);
-      let left = total;
-      return weights.map((v, i) => {
-        const a =
-          i === n - 1 ? left : min + Math.floor(((total - n * min) * v) / sum);
-        left -= a;
-        return a;
-      });
-    };
-    const blocks = split(kept, gates + 1, 36),
-      gaps = split(length - kept, gates, 78);
-    let t = 0;
-    blocks.forEach((size, j) => {
-      const a = [x + t * dx, y + t * dy],
-        b = [a[0] + dx * size, a[1] + dy * size];
-      segs.push({ a, b, ring });
-      paths.push({ ring, kind: "line", points: [a, b], width: 8 });
-      walls.push({
-        x: a[0] - 4,
-        y: a[1] - 4,
-        w: 8 + dx * size,
-        h: 8 + dy * size,
-      });
-      t += size + (gaps[j] || 0);
-    });
+  // Three sparse rings. Slide each bar independently; corners are optional.
+  function bar(ring, x, y, dx, dy, size) {
+    const a = [x, y],
+      b = [x + dx * size, y + dy * size];
+    segs.push({ a, b, ring });
+    paths.push({ ring, kind: "line", points: [a, b], width: 8 });
+    walls.push({ x: x - 4, y: y - 4, w: 8 + dx * size, h: 8 + dy * size });
   }
-  for (let r = 0; r < 4; r++) {
-    const x = 100 + r * 90,
-      y = 54 + r * 60,
+  for (let r = 0; r < 3; r++) {
+    const x = 100 + 90 * r,
+      y = 54 + 60 * r,
       w = 960 - 2 * x,
       h = 540 - 2 * y;
-    for (let Y of [y, 540 - y]) side(r, x, Y, 1, 0, w, r < 2 ? 2 : 1);
-    for (let X of [x, 960 - x]) side(r, X, y, 0, 1, h, r === 3 ? 0 : 1);
+    const share = () => 0.23 + 0.04 * rng();
+    for (const Y of [y, 540 - y]) {
+      const n = r === 0 ? 2 : 1,
+        span = w / n;
+      for (let j = 0; j < n; j++) {
+        const size = Math.round(span * share()),
+          pad = 40;
+        const offset = pad + pick(span - size - 2 * pad + 1);
+        bar(r, x + j * span + offset, Y, 1, 0, size);
+      }
+    }
+    for (const X of [x, 960 - x]) {
+      const size = Math.round(h * share());
+      const offset = pick(h / 2 - 32 - size + 1);
+      bar(r, X, pick(2) ? y + offset : 540 - y - size - offset, 0, 1, size);
+    }
   }
   for (let i = 0; i < 6; i++) {
     let choices = [];
@@ -84,7 +74,9 @@ function arena(seed) {
     zones.push({ x, y, w: 96, h: 72, type: ["storm", "ice", "lava"][i % 3] });
   }
   const map = { paths, segs, walls, zones, start, items, seed: seed >>> 0 };
-  for (let type of ["shield", "power", "prism"])
+  const kinds = ["shield", "power", "prism", "cloak"];
+  kinds.splice(pick(4), 1);
+  for (let type of kinds)
     items.push(
       spawn(
         map,

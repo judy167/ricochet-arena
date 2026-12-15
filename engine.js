@@ -16,8 +16,16 @@ const RULES = Object.freeze({
   ice: 0.3,
   lava: 25,
   stormTail: 1,
-  buffDuration: 3,
+  buffMin: 3,
+  buffMax: 10,
+  buffNear: 32,
+  buffFar: 820,
 });
+function duration(d) {
+  const { buffMin, buffMax, buffNear, buffFar } = RULES;
+  const t = Math.max(0, Math.min(1, (d - buffNear) / (buffFar - buffNear)));
+  return Math.round(100 * (buffMin + (buffMax - buffMin) * t));
+}
 function chance(d) {
   return 0.05 + 0.95 * Math.min(1, Math.max(0, (d - 32) / 32)) ** 3;
 }
@@ -54,6 +62,8 @@ function game(map) {
     shield: 0,
     power: 0,
     prism: 0,
+    cloak: 0,
+    spans: {},
     picks: 0,
   }));
   let balls = [],
@@ -77,6 +87,8 @@ function game(map) {
     shield: o.shield / 100,
     power: o.power / 100,
     prism: o.prism / 100,
+    cloak: o.cloak / 100,
+    spans: { ...o.spans },
   });
   function view(i) {
     return structuredClone({
@@ -84,7 +96,7 @@ function game(map) {
       H: 540,
       t: time / 100,
       me: snap(p[i]),
-      foe: snap(p[1 - i]),
+      foe: p[1 - i].cloak ? null : snap(p[1 - i]),
       rules: R,
       paths: map.paths,
       walls: map.walls,
@@ -140,7 +152,9 @@ function game(map) {
   function pickups() {
     if (time > 0 && time % 500 === 0) {
       for (let j = 0; j < 2; j++) {
-        const type = ["shield", "power", "prism"][Math.floor(loot() * 3)];
+        const type = ["shield", "power", "prism", "cloak"][
+          Math.floor(loot() * 4)
+        ];
         let item = geometry.spawn(map, items, p, loot, type);
         // With no match clock, a stalled game can eventually exhaust all free spots.
         while (!item && items.length) {
@@ -154,7 +168,8 @@ function game(map) {
       const a = p.map((o) => Math.hypot(o.x - x, o.y - y));
       if (Math.min(...a) > 29 || a[0] === a[1]) return true;
       const o = p[+(a[1] < a[0])];
-      o[type] = 300;
+      o[type] = duration(Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y));
+      o.spans[type] = o[type] / 100;
       o.picks++;
 
       return false;
@@ -164,6 +179,7 @@ function game(map) {
   function shoot(o, i, a) {
     o.angle = a.angle;
     if (!a.fire || o.locked || o.cd) return;
+    o.cloak = 0;
     o.cd = Math.round(R.cooldown * 100);
     const foe = p[1 - i],
       rate = chance(Math.hypot(foe.x - o.x, foe.y - o.y));
@@ -256,7 +272,7 @@ function game(map) {
         if (o.zone === "lava" && !o.shield) o.hp -= R.lava / 100;
         o.hp = Math.max(o.hp, 0);
         o.cd = Math.max(0, o.cd - (o.power ? 2 : 1));
-        for (const k of ["shield", "power", "prism"]) if (o[k]) o[k]--;
+        for (const k of ["shield", "power", "prism", "cloak"]) if (o[k]) o[k]--;
       }
       time++;
       pickups();

@@ -43,7 +43,7 @@ button,input,select,textarea{font:inherit}input,textarea{background:var(--c1);co
 <header><article><div><span id=n0></span><b id=h0></b></div><i><u id=b0></u></i><small id=s0></small><small id=f0 class=pick></small></article>
 <center><span id=clock>00:00</span><small id=round></small></center><article><div><b id=h1></b><span id=n1></span></div><i><u id=b1></u></i><small id=s1></small><small id=f1 class=pick></small></article></header>
 <div role=alert id=error></div><canvas width=1920 height=1080></canvas>
-<footer><span>◇ 无敌　×2 强化　⋔ 三弹道</span><span id=state></span><span>冰原减速　火山灼烧　雷电禁射</span></footer>
+<footer><span>◇ 无敌　×2 强化　⋔ 三弹道　◌ 隐身</span><span id=state></span><span>冰原减速　火山灼烧　雷电禁射</span></footer>
 <div class=row><button id=play>暂停</button><button id=step>单步</button><button id=replay>重开</button><select id=speed aria-label=倍速><option value=.25>¼×</option><option value=.5>½×</option><option value=1 selected>1×</option><option value=2>2×</option><option value=4>4×</option><option value=8>8×</option></select><button id=swap>换边</button><button id=random>随机地图</button></div>
 <input type=range min=0 max=0 value=0 id=seek aria-label="回看已有画面">
 <div class=row id=seedbar><label>种子 <input id=seed inputmode=numeric maxlength=10></label><button id=load>载入</button><span id=readout></span></div>
@@ -52,7 +52,7 @@ button,input,select,textarea{font:inherit}input,textarea{background:var(--c1);co
 双方 100 HP，速度 150 像素/秒，伤害 20，冷却 0.6 秒，弹速 400 像素/秒。每 0.1 秒同时决策，不限时。<br>
 1 车长 = 32 像素。射程 15 车长，反弹扣 5，普通弹最多反弹一次，绝不自伤。按发射时的中心距离判定：2 车长外无额外惩罚；1.5 车长几何命中仅约 17% 生效；贴身 5%。<br>
 冰原仅保留 30% 移速。火山每秒扣 25。雷区内可移动，离开后继续禁射 1 秒。<br>
-拾取后生效 3 秒：无敌挡所有伤害；强化让伤害及射速翻倍；三弹道在有效期内不限射程与反弹，结束时按实际路程和反弹次数清算。不同增益可叠加。开局 3 个增益，每 5 秒随机新增 2 个，不依赖拾取。四层矩形墙每局随机开口，金色端点标记通道。<br>
+增益在拾取时按两车中心距确定时长：32 像素为 3 秒，820 像素及以上为 10 秒，中间线性变化。隐身期间对方看不到你的状态，实际开火即现身（观战者可见半透明车体）。无敌挡所有伤害；强化让伤害及射速翻倍；三弹道在有效期内不限射程与反弹，结束时按实际路程和反弹次数清算。不同增益可叠加。开局 3 个增益，每 5 秒随机新增 2 个，不依赖拾取。三层矩形边线只保留约 1/4，中央横向通道无墙。<br>
 空格暂停，单步推进一次决策，进度条回看最近片段。重开和换边保留种子。内置 NEON、ASTRA 为原版脚本，不保证主动抢道具。脚本调试可载入自己的 JS。仅运行可信脚本。</details>
 </main><dialog id=editor><nav><h1>行为脚本</h1><button id=close>关闭</button></nav>
 <p class=row><select id=side><option value=0>选手 A</option><option value=1>选手 B</option></select><select id=preset><option value=neon>NEON</option><option value=astra>ASTRA</option><option value=example>拾取示例</option><option value=custom>自定义</option></select><input type=file id=file accept=".js,.txt"></p>

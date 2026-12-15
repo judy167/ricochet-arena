@@ -1,4 +1,6 @@
 function decide(s,m){
+// Compatibility for original contestants: keep moving without tracking an invisible foe.
+if (!s.foe) return {dx:s.me.vx/150,dy:s.me.vy/150,angle:s.me.angle,fire:false};
 const W=s.W||960,H=s.H||540,me=s.me,foe=s.foe,walls=s.walls||[],zones=s.zones||[],balls=s.balls||[];
 const R=16,BR=4,BS=400,TS=150,DT=0.1,PI=Math.PI,TAU=PI*2;
 const abs=Math.abs,min=Math.min,max=Math.max,hypot=Math.hypot,cos=Math.cos,sin=Math.sin,atan2=Math.atan2,sqrt=Math.sqrt,floor=Math.floor;

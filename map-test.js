@@ -8,15 +8,23 @@ for (let i = 0; i < 200; i++) {
   const m = arena(i);
   A.deepEqual(m, arena(i));
   layouts.add(JSON.stringify(m.paths));
-  A.equal(new Set(m.paths.map((l) => l.ring)).size, 4);
+  A.equal(new Set(m.paths.map((l) => l.ring)).size, 3);
   let kept = 0,
     total = 0;
-  for (let r = 0; r < 4; r++) {
+  for (let r = 0; r < 3; r++) {
     let x = 100 + 90 * r,
       y = 54 + 60 * r;
     total += 2 * (960 - 2 * x + 540 - 2 * y);
     const sides = m.segs.filter((l) => l.ring === r);
     A(sides.length >= 4);
+    A(
+      sides.every(
+        ({ a, b }) =>
+          Math.abs(a[1] - 270) >= 32 &&
+          Math.abs(b[1] - 270) >= 32 &&
+          (a[1] - 270) * (b[1] - 270) > 0,
+      ),
+    );
     for (let { a, b } of sides) {
       const horizontal = a[1] === b[1];
       A(
@@ -33,7 +41,7 @@ for (let i = 0; i < 200; i++) {
   }
   lo = Math.min(lo, kept / total);
   hi = Math.max(hi, kept / total);
-  A(kept / total > 0.4 && kept / total < 0.61);
+  A(kept / total > 0.22 && kept / total < 0.28);
   for (let o of m.items) A(m.segs.every((l) => dist(o.x, o.y, l).d >= 24));
   A.equal(m.zones.length, 6);
   A.equal(m.items.length, 3);

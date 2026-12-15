@@ -1,4 +1,6 @@
 function decide(s,m){
+// Compatibility for original contestants: keep moving without tracking an invisible foe.
+if (!s.foe) return {dx:s.me.vx/150,dy:s.me.vy/150,angle:s.me.angle,fire:false};
 let {me:a,foe:b,walls:w,zones:z,W,H}=s,P=Math.PI,D=Math.hypot,C=Math.cos,S=Math.sin,A=Math.atan2,L=Math.min,G=Math.max,F=Math.floor,
 r=D(a.x-b.x,a.y-b.y),n=m.n=(m.n||0)+1;
 function zone(x,y){

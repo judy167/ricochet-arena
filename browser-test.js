@@ -41,7 +41,7 @@ const { chromium } = require("playwright-core"),
     await page.click("#edit");
     await page.fill(
       "#source",
-      "function decide(s,m){ s.me.hp=800;s.foe.hp=0;s.rules.speed=9999;return {dx:100,dy:0,angle:0,fire:true,hp:999,damage:900}}",
+      "function decide(s,m){ s.me.hp=800;if(s.foe)s.foe.hp=0;s.rules.speed=9999;return {dx:100,dy:0,angle:0,fire:true,hp:999,damage:900}}",
     );
     await page.click("#apply");
     await page.waitForFunction(() => gameState.time >= 20);
@@ -101,7 +101,7 @@ const { chromium } = require("playwright-core"),
         ...gameState.p.map((o) => o.hp),
         ...gameState.p.map((o) => o.picks),
       ]),
-      [1652, 0, 40, 0, 1],
+      [2273, 60, 0, 0, 1],
     );
     console.log("file import, snapshot, seed 46 full browser match OK");
     console.log(

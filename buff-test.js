@@ -23,21 +23,23 @@ function run(g, n, a = {}, b = {}) {
 let g = start("power");
 run(g, 1, shot);
 A.equal(g.balls[0].damage, 40);
-A.equal(g.view(0).me.power, 2.9);
+A.equal(g.view(0).me.power, 4.39);
 run(g, 4, shot);
 A.equal(g.p[0].shots, 2);
 A.equal(g.p[1].hp, 60);
-run(g, 25);
+run(g, 40);
 A.equal(g.p[0].power, 0);
 run(g, 1, back);
 A.equal(g.balls[0].damage, 20);
-run(g, 50);
+run(g, 40);
 A.equal(g.items.length, 2);
 g = start("shield", {
   zones: [{ type: "lava", x: 30, y: 40, w: 120, h: 300 }],
 });
-run(g, 30, {}, back);
+run(g, 44, {}, back);
 A.equal(g.p[0].hp, 100);
+run(g, 1, {}, back);
+A.equal(g.p[0].hp, 99.75);
 A.equal(g.p[0].shield, 0);
 run(g, 6, {}, back);
 A(g.p[0].hp < 80);
@@ -46,7 +48,7 @@ g = start("prism", {
 });
 run(g, 1, shot);
 A.equal(g.balls.length, 3);
-run(g, 28);
+run(g, 43);
 A(g.balls.some((b) => b.bounces > 2));
 A.equal(g.p[0].hp, 100);
 run(g, 1);
@@ -57,7 +59,7 @@ g = start("prism", {
     [850, 50],
   ],
 });
-run(g, 29);
+run(g, 96);
 run(g, 1, shot);
 A.equal(g.balls.length, 3);
 A.equal(g.balls[1].left, 440);

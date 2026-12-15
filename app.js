@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id),
-  tags = { shield: "无敌", power: "强化", prism: "三弹道" },
+  tags = { shield: "无敌", power: "强化", prism: "三弹道", cloak: "隐身" },
   format = (t) =>
     [Math.floor(t / 6000), Math.floor(t / 100) % 60]
       .map((v) => String(v).padStart(2, "0"))
@@ -43,6 +43,11 @@ function keep(p, b, items, time) {
     p.forEach((o, i) => {
       for (let k of Object.keys(tags))
         if (o[k] > prev[i][k]) note(time, slots[i].name + " 拾取 " + tags[k]);
+      if (prev[i].cloak > 0 && !o.cloak)
+        note(
+          time,
+          slots[i].name + (o.shots > prev[i].shots ? " 开火现身" : " 隐身结束"),
+        );
       if (o.hits > prev[i].hits) note(time, slots[i].name + " 命中");
       if (o.misses > prev[i].misses) note(time, slots[i].name + " 近距落空");
     });
@@ -81,7 +86,7 @@ function load(value) {
     0,
   );
   slots.forEach((s, i) => ($("n" + i).textContent = s.name));
-  $("round").textContent = "四重环 · " + (flipped ? "换边" : "首局");
+  $("round").textContent = "三环 · " + (flipped ? "换边" : "首局");
   try {
     for (const [i, s] of slots.entries())
       workers.push(runner(s.code, (i ? "B " : "A ") + s.name));

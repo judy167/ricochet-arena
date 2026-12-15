@@ -145,7 +145,12 @@ function draw(map, p, balls, items, time) {
   for (let { x, y, type } of items) {
     c.save();
     c.translate(x, y);
-    let a = { shield: "#29cfae", power: "#ffb641", prism: "#e28af5" }[type];
+    let a = {
+      shield: "#29cfae",
+      power: "#ffb641",
+      prism: "#e28af5",
+      cloak: "#71c5ff",
+    }[type];
     dot(0, 0, 17, C[0]);
     dot(0, 0, 15, a);
     dot(0, 0, 12, "#151621");
@@ -155,7 +160,9 @@ function draw(map, p, balls, items, time) {
     c.textAlign = "center";
     c.font = "bold 14px Consolas";
     if (type === "shield") c.stroke(new Path2D("M0 -8 L7 0 L0 8 L-7 0 Z"));
-    else if (type === "power") c.fillText("×2", 0, 5);
+    else if (type === "cloak") {
+      c.stroke(new Path2D("M-9 0 Q0 -11 9 0 Q0 11 -9 0 M-7 8 L7 -8"));
+    } else if (type === "power") c.fillText("×2", 0, 5);
     else
       for (let x of [-7, 0, 7]) {
         line(0, 6, x, -5, a, 2);
@@ -168,6 +175,7 @@ function draw(map, p, balls, items, time) {
       ["shield", "#29cfae", 22],
       ["power", "#ffb641", 25],
       ["prism", "#e28af5", 28],
+      ["cloak", "#71c5ff", 31],
     ])
       if (o[k] > 0) {
         c.beginPath();
@@ -176,16 +184,19 @@ function draw(map, p, balls, items, time) {
           o.y,
           r,
           -Math.PI / 2,
-          -Math.PI / 2 + (Math.PI * 2 * o[k]) / 3,
+          -Math.PI / 2 + (Math.PI * 2 * o[k]) / (o.spans[k] || 10),
         );
         c.strokeStyle = col;
         c.lineWidth = 3;
         c.stroke();
       }
-  p.forEach(({ x, y, angle, hp, vx, vy, locked }, i) => {
+  p.forEach(({ x, y, angle, hp, vx, vy, locked, cloak }, i) => {
     let a = C[5 + i];
     c.save();
     c.translate(x, y);
+    if (cloak && hp) {
+      c.globalAlpha = 0.32;
+    }
     if (!hp) {
       for (let k = 0; k < 12; k++) {
         c.rotate(0.524);
