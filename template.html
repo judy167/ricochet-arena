@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>折射场 Ⅱ · 脚本竞技场</title>
+<style>
+*{box-sizing:border-box}
+body{background:var(--c0);color:var(--c10);font:15px 'Microsoft YaHei',sans-serif;margin:0}
+main{width:min(96%,1080px);margin:auto;padding:14px 0}
+nav,header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:18px;letter-spacing:2px;margin:0}
+button,select{color:inherit;border:1px solid var(--c3);background:var(--c1);border-radius:5px;padding:7px 10px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--c5)}
+#play{color:var(--c0);background:var(--c5);font-weight:bold;min-width:76px}
+header{margin:14px 0;flex-wrap:nowrap}
+article{flex:1;color:var(--c5);font:bold 18px Consolas,monospace}
+article:last-child{color:var(--c6)}
+article div{display:flex;justify-content:space-between}
+i{display:block;height:9px;background:var(--c2);margin:5px 0}
+u{display:block;height:100%;background:currentColor}
+article:last-child u{float:right}
+small{display:block;font:12px 'Microsoft YaHei';opacity:.93}
+article:last-child small{text-align:right}
+center{min-width:18%;font:bold 23px Consolas,monospace}
+canvas{display:block;width:100%;outline:2px solid var(--c3)}
+footer{padding:12px 0;font-size:13px}
+#seek{width:100%;accent-color:var(--c5);margin:13px 0;cursor:pointer}
+dialog{background:var(--c0);color:inherit;border:1px solid var(--c3);width:min(95%,640px)}
+dialog::backdrop{background:#000a}
+table{width:100%;text-align:center;border-collapse:collapse}
+td,th{padding:7px;border-bottom:1px solid var(--c3)}
+tbody tr:hover{background:var(--c2);cursor:pointer}
+summary{cursor:pointer}
+details{line-height:1.8;font-size:14px;margin-top:14px}
+#state{text-align:center;font-weight:bold}
+body[data-s='1'] header{border-block:2px solid;padding:9px 0}
+body[data-s='1'] h1{font-family:Georgia,serif;font-style:italic}
+body[data-s='2'] canvas{box-shadow:4px 5px #090715}
+body[data-s='2'] button{border-radius:0;box-shadow:2px 2px #090715}
+body[data-s='2'] h1{letter-spacing:5px}
+
+button,input,select,textarea{font:inherit}input,textarea{background:var(--c1);color:inherit;border:1px solid var(--c3);border-radius:4px;padding:7px}#seed{width:114px}#seek{padding:0;margin:8px 0}#state{color:var(--c5)}#error{color:var(--c8);overflow-wrap:anywhere;font-weight:bold}#error:not(:empty){padding:12px;border:1px solid currentColor}dialog{width:min(94%,800px);padding:18px}textarea,pre{font:13px/1.55 Consolas,monospace;white-space:pre-wrap;width:100%;overflow:auto;overflow-wrap:anywhere}textarea{height:28vh;resize:vertical;white-space:pre;tab-size:2}pre{max-height:24vh}label{cursor:pointer}#file{max-width:100%}article small{min-height:18px}article b{font-size:17px}.pick{font-size:12px;font-weight:bold;color:var(--c10)}.row{justify-content:flex-start}summary{font-weight:bold}canvas{margin-top:5px}#seedbar{gap:6px}#readout{font:12px Consolas,monospace}#log{max-height:160px;overflow:auto}#log div{border-bottom:1px solid var(--c3);padding:4px}#hint{color:var(--c8)}
+@media(max-width:650px){body{font-size:13px}button,select,input{padding:6px}article,article b{font-size:14px}h1{font-size:15px}center{font-size:16px}small{font-size:11px}footer{font-size:12px}header{margin:10px 0}nav{gap:6px}dialog{padding:10px}}
+</style><main><nav><h1>折射场 Ⅱ</h1><div class=row><select id=skin aria-label=画面><option value=0>暗场转播</option><option value=1>浅色战术板</option><option value=2>像素街机</option></select><button id=edit>脚本调试</button><button id=rulesBtn>规则</button></div></nav>
+<header><article><div><span id=n0></span><b id=h0></b></div><i><u id=b0></u></i><small id=s0></small><small id=f0 class=pick></small></article>
+<center><span id=clock>00:00</span><small id=round></small></center><article><div><b id=h1></b><span id=n1></span></div><i><u id=b1></u></i><small id=s1></small><small id=f1 class=pick></small></article></header>
+<div role=alert id=error></div><canvas width=1920 height=1080></canvas>
+<footer><span>◇ 无敌　×2 强化　⋔ 三弹道</span><span id=state></span><span>冰原减速　火山灼烧　雷电禁射</span></footer>
+<div class=row><button id=play>暂停</button><button id=step>单步</button><button id=replay>重开</button><select id=speed aria-label=倍速><option value=.25>¼×</option><option value=.5>½×</option><option value=1 selected>1×</option><option value=2>2×</option><option value=4>4×</option><option value=8>8×</option></select><button id=swap>换边</button><button id=random>随机地图</button></div>
+<input type=range min=0 max=0 value=0 id=seek aria-label="回看已有画面">
+<div class=row id=seedbar><label>种子 <input id=seed inputmode=numeric maxlength=10></label><button id=load>载入</button><span id=readout></span></div>
+<details><summary>本局事件</summary><div id=log></div></details>
+<details id=rules><summary>规则与接口</summary>
+双方 100 HP，速度 150 像素/秒，伤害 20，冷却 0.6 秒，弹速 400 像素/秒。每 0.1 秒同时决策，不限时。<br>
+1 车长 = 32 像素。射程 15 车长，反弹扣 5，普通弹最多反弹一次，绝不自伤。按发射时的中心距离判定：2 车长外无额外惩罚；1.5 车长几何命中仅约 17% 生效；贴身 5%。<br>
+冰原仅保留 30% 移速。火山每秒扣 25。雷区内可移动，离开后继续禁射 1 秒。<br>
+拾取后生效 3 秒：无敌挡所有伤害；强化让伤害及射速翻倍；三弹道在有效期内不限射程与反弹，结束时按实际路程和反弹次数清算。不同增益可叠加。开局 3 个增益，每 5 秒随机新增 2 个，不依赖拾取。四层矩形墙每局随机开口，金色端点标记通道。<br>
+空格暂停，单步推进一次决策，进度条回看最近片段。重开和换边保留种子。内置 NEON、ASTRA 为原版脚本，不保证主动抢道具。脚本调试可载入自己的 JS。仅运行可信脚本。</details>
+</main><dialog id=editor><nav><h1>行为脚本</h1><button id=close>关闭</button></nav>
+<p class=row><select id=side><option value=0>选手 A</option><option value=1>选手 B</option></select><select id=preset><option value=neon>NEON</option><option value=astra>ASTRA</option><option value=example>拾取示例</option><option value=custom>自定义</option></select><input type=file id=file accept=".js,.txt"></p>
+<small>每 0.1 秒调用 decide(s,m)。仅接受 dx、dy、angle（弧度）、fire。s 是快照，m 每局清空。应用将重开本局。只导入可信代码。</small>
+<textarea id=source spellcheck=false aria-label="脚本源码"></textarea><div class=row><button id=apply>应用并重开</button><button id=export>导出 JS</button><button id=inspect>查看决策快照</button></div><p id=hint></p><pre id=debug></pre></dialog>
+<script>let styleId=0;
+/*LIB*/
+</script></html>
