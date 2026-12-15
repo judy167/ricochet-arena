@@ -1,239 +1,291 @@
-const palettes = [
-  [
-    "#10151b",
-    "#19232b",
-    "#26333d",
-    "#54636d",
-    "#9babb3",
-    "#47efbc",
-    "#ff835a",
-    "#5dc6fc",
-    "#ff6746",
-    "#cda4ff",
-    "#eaf5fa",
-  ],
-  [
-    "#eee9d9",
-    "#faf7ea",
-    "#e6dfca",
-    "#76796d",
-    "#454a44",
-    "#007764",
-    "#c63a26",
-    "#148ba4",
-    "#df5f21",
-    "#905baa",
-    "#242c2c",
-  ],
-  [
-    "#1d1732",
-    "#342952",
-    "#463762",
-    "#686087",
-    "#b2a5cc",
-    "#61e5ff",
-    "#ffc644",
-    "#52bce8",
-    "#ff5559",
-    "#d49aff",
-    "#fff3ea",
-  ],
-];
-let C = palettes[styleId],
-  ctx = document.querySelector("canvas").getContext("2d");
-ctx.scale(2, 2);
-function draw(map, p, balls, items, time) {
-  let c = ctx;
-  function box(x, y, w, h, col) {
-    c.fillStyle = col;
-    c.fillRect(x, y, w, h);
-  }
-  function line(x, y, X, Y, col, l = 1) {
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(X, Y);
+const teams = ["#51e6ba", "#ff7968", "#69bcff", "#ffd060"];
+const field = document.getElementById("field"),
+  ink = field.getContext("2d"),
+  tau = 2 * Math.PI,
+  reduced = matchMedia("(prefers-reduced-motion:reduce)"),
+  glyphs = Object.fromEntries(Object.entries(symbols).map(([k, d]) => [k, new Path2D(d)]));
+const traits = {
+  shield: ["#58f0c6", "shield-check"],
+  prism: ["#ec97ff", "arrows-split"],
+  cloak: ["#9bd6ff", "ghost"],
+  power: ["#ffd05a", "chevrons-right"],
+};
+function rect(c, x, y, w, h, color, r = 0) {
+  c.fillStyle = color;
+  if (!r) return c.fillRect(x, y, w, h);
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+}
+function line(c, x, y, X, Y, color, w = 1) {
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(X, Y);
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.stroke();
+}
+function circle(c, x, y, r, col, w = 0, start = 0, arc = tau) {
+  c.beginPath();
+  c.arc(x, y, r, start, start + arc);
+  if (w) {
+    c.lineWidth = w;
     c.strokeStyle = col;
-    c.lineWidth = l;
     c.stroke();
-  }
-  function dot(x, y, r, col) {
+  } else {
     c.fillStyle = col;
-    c.beginPath();
-    c.arc(x, y, r, 0, 7);
     c.fill();
   }
-  box(0, 0, 960, 540, C[1]);
-  for (let i = 0; i < 960; i += 30)
-    for (let j = 0; j < 540; j += 30) {
-      if (styleId === 2 && ((i + j) / 30) % 2) box(i, j, 30, 30, C[2] + "70");
-      else if (styleId === 1) dot(i, j, 1.6, C[3] + "77");
-      else {
-        line(i, j, i + 30, j, C[2]);
-        line(i, j, i, j + 30, C[2]);
-      }
-    }
-  c.setLineDash([5, 8]);
-  line(480, 0, 480, 540, C[4] + "90");
-  c.beginPath();
-  c.arc(480, 270, 87, 0, 7);
-  c.stroke();
-  c.setLineDash([]);
-  for (let { x, y, w, h, type } of map.zones) {
-    let a = C[{ ice: 7, lava: 8, storm: 9 }[type]];
-    box(x, y, w, h, a + "28");
-    c.strokeStyle = a + "aa";
-    c.strokeRect(x, y, w, h);
-    c.save();
-    c.translate(x + w / 2, y + h / 2);
-    for (let i = 0; i < 3; i++) {
-      if (type === "ice") {
-        line(-15, 0, 15, 0, a, 2);
-        for (let k of [-1, 1]) {
-          line(k * 8, 0, k * 12, -4, a, 2);
-          line(k * 8, 0, k * 12, 4, a, 2);
-        }
-        c.rotate(Math.PI / 3);
-      } else if (type === "lava") {
-        for (let j = -15; j < 15; j += 10) {
-          line(j, i * 7 - 5, j + 5, i * 7 - 9, a, 2);
-          line(j + 5, i * 7 - 9, j + 10, i * 7 - 5, a, 2);
-        }
-      }
-    }
-    if (type === "storm") {
-      c.fillStyle = a;
-      c.fill(new Path2D("M5 -17 L-11 3 H0 L-5 17 L11 -3 H0Z"));
-    }
-    c.restore();
-  }
+}
+function stamp(c, key, x, y, size, col) {
   c.save();
-  // Bevelled rails. End markers only at open gates, never at joined corners.
-  const rail = [
-    ["#354553", "#8296a2", "#c0d1da", "#ffc566"],
-    ["#564e43", "#8c8270", "#cac1ae", "#ffbd3f"],
-    ["#352e4d", "#8172ab", "#cebee6", "#ffde78"],
-  ][styleId];
-  const ends = new Map();
-  for (const { a, b } of map.segs)
-    for (const pt of [a, b])
-      ends.set(pt.join(), (ends.get(pt.join()) || 0) + 1);
-  for (const z of map.walls)
-    box(z.x - 1, z.y - 1, z.w + 2, z.h + 4, "#08091266");
-  for (const { x, y, w, h } of map.walls) {
-    box(x, y, w, h, rail[0]);
-    box(x + 1, y + 1, w - 2, h - 3, rail[1]);
-    box(x + 1, y + 1, w - 2, 1, rail[2]);
-    if (h > w) box(x + 1, y + 1, 1, h - 3, rail[2]);
-    const divs = Math.floor(Math.max(w, h) / 52);
-    for (let k = 1; k < divs; k++) {
-      if (w > h) box(x + Math.round((k * w) / divs), y, 1, h, rail[0]);
-      else box(x, y + Math.round((k * h) / divs), w, 1, rail[0]);
-    }
-  }
-  for (const { a, b } of map.segs)
-    for (const pt of [a, b]) {
-      const [x, y] = pt;
-      if (ends.get(pt.join()) === 1) {
-        box(x - 4, y - 4, 8, 8, rail[0]);
-        box(x - 3, y - 3, 6, 5, rail[3]);
-      } else {
-        box(x - 4, y - 4, 8, 8, rail[1]);
-        box(x - 2, y - 2, 3, 3, rail[0]);
-      }
-    }
+  c.translate(x - size / 2, y - size / 2);
+  c.scale(size / 24, size / 24);
+  c.strokeStyle = col;
+  c.lineWidth = 2.2;
+  c.lineCap = c.lineJoin = "round";
+  c.stroke(glyphs[key]);
   c.restore();
-  for (let { x, y, type } of items) {
+}
+function tank(c, hue, heading, aim, kick = 0) {
+  c.save();
+  c.rotate(heading);
+  rect(c, -17, -14, 36, 33, "#050b10aa", 6);
+  for (const y of [-12, 12]) {
+    rect(c, -17, y - 5, 34, 10, "#090f15", 3);
+    rect(c, -15, y - 3.5, 30, 7, "#5e6b75", 2);
+    for (let x = -13; x < 15; x += 5) rect(c, x, y - 3.5, 2, 7, "#26313a");
+  }
+  rect(c, -16, -11, 32, 23, hue, 4);
+  rect(c, -16, 7, 31, 5, "#050c124f", 2);
+  rect(c, -14, -10, 28, 2, "#ffffff66", 1);
+  for (let x = -13; x < -6; x += 3) rect(c, x, -6, 1.7, 12, "#0b1d2ba0");
+  for (let y of [-7, 5]) rect(c, 12, y, 3, 3, "#fffad7", 1);
+  c.restore();
+  c.save();
+  c.rotate(aim);
+  rect(c, 0, -5, 27 - kick, 10, "#10181e", 2);
+  rect(c, 0, -3, 26 - kick, 6, hue, 1);
+  rect(c, 20 - kick, -4, 6, 8, "#dce9ea", 1);
+  rect(c, 21 - kick, 1, 5, 3, "#687982");
+  circle(c, 0, 1, 11, "#091217");
+  circle(c, 0, 0, 9.4, hue);
+  circle(c, -1, -1, 6.7, "#10253466");
+  circle(c, -2, -2, 5, hue);
+  circle(c, -3, -3, 2, "#fff8");
+  c.restore();
+}
+function portrait(node, color, right = false) {
+  const c = node.getContext("2d");
+  c.setTransform(2, 0, 0, 2, 50, 50);
+  c.clearRect(-25, -25, 50, 50);
+  if (right) c.scale(-1, 1);
+  tank(c, color, -0.23, -0.6);
+}
+// Rasterize the floor just once per map; moving pieces keep subpixel precision.
+const floorLayer = document.createElement("canvas");
+let cached;
+function terrain(map) {
+  cached = map;
+  floorLayer.width = 1920;
+  floorLayer.height = 1080;
+  const c = floorLayer.getContext("2d");
+  c.scale(2, 2);
+  const rng = randomStream(map.seed ^ 187),
+    h = 185 + Math.floor(rng() * 26);
+  rect(c, 0, 0, 960, 540, `hsl(${h},20%,15%)`);
+  for (let x = 0; x < 960; x += 60)
+    for (let y = 0; y < 540; y += 60) {
+      rect(c, x + 1, y + 1, 59, 59, `rgba(206,230,240,${0.018 + rng() * 0.026})`);
+      rect(c, x - 1, y - 1, 3, 3, "#d9f2ff28");
+    }
+  c.save();
+  c.setLineDash([8, 9]);
+  circle(c, 480, 270, 82, "#e0f4ff25", 1.5);
+  line(c, 480, 0, 480, 540, "#dae8f526");
+  c.restore();
+  circle(c, 480, 270, 70, "#e0f4ff12", 2);
+  circle(c, 480, 270, 6, "#d0efff18");
+  const g = c.createRadialGradient(480, 270, 150, 480, 270, 560);
+  g.addColorStop(0, "#050b0f00");
+  g.addColorStop(1, "#050b0f80");
+  rect(c, 0, 0, 960, 540, g);
+  for (let id of map.seats) {
     c.save();
-    c.translate(x, y);
-    let a = {
-      shield: "#29cfae",
-      power: "#ffb641",
-      prism: "#e28af5",
-      cloak: "#71c5ff",
-    }[type];
-    dot(0, 0, 17, C[0]);
-    dot(0, 0, 15, a);
-    dot(0, 0, 12, "#151621");
-    c.lineWidth = 2.3;
-    c.strokeStyle = a;
-    c.fillStyle = a;
-    c.textAlign = "center";
-    c.font = "bold 14px Consolas";
-    if (type === "shield") c.stroke(new Path2D("M0 -8 L7 0 L0 8 L-7 0 Z"));
-    else if (type === "cloak") {
-      c.stroke(new Path2D("M-9 0 Q0 -11 9 0 Q0 11 -9 0 M-7 8 L7 -8"));
-    } else if (type === "power") c.fillText("×2", 0, 5);
-    else
-      for (let x of [-7, 0, 7]) {
-        line(0, 6, x, -5, a, 2);
-        dot(x, -5, 2, a);
-      }
+    if (id === 1 || id === 2) {
+      c.translate(960, 0);
+      c.scale(-1, 1);
+    }
+    if (id === 1 || id === 3) {
+      c.translate(0, 540);
+      c.scale(1, -1);
+    }
+    const col = teams[id];
+    for (let z = 0; z < 3; z++) {
+      c.beginPath();
+      c.moveTo(0, 108 - z * 12);
+      c.lineTo(108 - z * 12, 0);
+      c.lineTo(0, 0);
+      c.fillStyle = col + "0c";
+      c.fill();
+    }
+    line(c, 12, 10, 64, 10, col, 3);
+    line(c, 10, 10, 10, 64, col, 3);
     c.restore();
   }
-  for (let o of p)
-    for (let [k, col, r] of [
-      ["shield", "#29cfae", 22],
-      ["power", "#ffb641", 25],
-      ["prism", "#e28af5", 28],
-      ["cloak", "#71c5ff", 31],
-    ])
-      if (o[k] > 0) {
-        c.beginPath();
-        c.arc(
-          o.x,
-          o.y,
-          r,
-          -Math.PI / 2,
-          -Math.PI / 2 + (Math.PI * 2 * o[k]) / (o.spans[k] || 10),
-        );
-        c.strokeStyle = col;
-        c.lineWidth = 3;
-        c.stroke();
-      }
-  p.forEach(({ x, y, angle, hp, vx, vy, locked, cloak }, i) => {
-    let a = C[5 + i];
+  for (const { x, y, w, h, type } of map.zones) {
+    const [col, key] = {
+      ice: ["#70ceff", "snowflake"],
+      lava: ["#ff804f", "flame"],
+      storm: ["#c4a0ff", "bolt"],
+    }[type];
     c.save();
-    c.translate(x, y);
-    if (cloak && hp) {
-      c.globalAlpha = 0.32;
-    }
-    if (!hp) {
-      for (let k = 0; k < 12; k++) {
-        c.rotate(0.524);
-        line(8, 0, 26 + (k % 3) * 4, 0, a, 3);
+    rect(c, x, y, w, h, col + "24", 8);
+    c.clip();
+    for (let dx = -h; dx < w; dx += 10) line(c, x + dx, y + h, x + dx + h, y, col + "13", 3);
+    for (let u of [x, x + w])
+      for (let v of [y, y + h]) {
+        line(c, u, v, u + (u === x ? 14 : -14), v, col, 4);
+        line(c, u, v, u, v + (v === y ? 14 : -14), col, 4);
       }
-      c.restore();
+    stamp(c, key, x + w / 2, y + h / 2, 28, col);
+    c.restore();
+  }
+  for (const { x, y, w, h } of map.walls) {
+    c.save();
+    c.translate(x + 4, y + 4);
+    if (h > w) c.rotate(Math.PI / 2);
+    const n = Math.max(w, h);
+    rect(c, -5, -4, n + 2, 13, "#080f18aa", 4);
+    rect(c, -4, -4, n, 9, "#536170", 3);
+    rect(c, -4, -4, n, 6, "#a8bac6", 2);
+    rect(c, -2, -4, n - 4, 1.4, "#eff8ff");
+    for (let i = 16; i < n - 12; i += 19) rect(c, i, -4, 1, 7, "#45566388");
+    for (let a of [0, n - 8]) {
+      rect(c, a - 4, -4, 8, 9, "#364550", 2);
+      rect(c, a - 2, -3, 4, 6, "#ffd065", 1);
+    }
+    c.restore();
+  }
+}
+let sparks = [],
+  kicks = [],
+  flash = [];
+function particles(x, y, color, n, scale) {
+  if (reduced.matches) return;
+  const t = performance.now();
+  for (let j = 0; j < n; j++) {
+    let a = Math.random() * tau,
+      s = (0.3 + Math.random()) * scale;
+    sparks.push({
+      x,
+      y,
+      u: Math.cos(a) * s,
+      v: Math.sin(a) * s,
+      color: j % 3 ? color : "#ffebae",
+      t,
+      life: 130 + Math.random() * 240,
+    });
+  }
+  sparks = sparks.slice(-180);
+}
+function effects(prev, now) {
+  if (!prev) return;
+  const t = performance.now();
+  now.p.forEach((o, i) => {
+    const a = prev.p[i],
+      color = teams[o.id];
+    if (o.shots > a.shots) {
+      kicks[i] = t + 85;
+      sound.play("shot");
+      particles(o.x + Math.cos(o.angle) * 27, o.y + Math.sin(o.angle) * 27, color, 5, 18);
+    }
+    if (a.hp > o.hp && (a.hp - o.hp >= 1 || !o.hp)) {
+      flash[i] = t + 105;
+      particles(o.x, o.y, color, o.hp ? 12 : 36, o.hp ? 24 : 70);
+      sound.play(o.hp ? "hit" : "ko");
+    }
+    if (a.picks < o.picks) {
+      particles(o.x, o.y, color, 18, 40);
+      sound.play("pick");
+    }
+  });
+  for (const b of now.b)
+    if (b.bounces > (prev.b.find((x) => x.id === b.id)?.bounces || 0)) {
+      particles(b.x, b.y, "#ffc359", 6, 16);
+      sound.play("bounce");
+    }
+}
+function draw(map, f, now = performance.now()) {
+  if (cached !== map) terrain(map);
+  const c = ink;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(floorLayer, 0, 0);
+  c.scale(2, 2);
+  const pulse = reduced.matches ? 0 : Math.sin(now / 260);
+  for (const { type, x, y } of f.items) {
+    const [color, key] = traits[type];
+    circle(c, x, y, 18 + pulse * 1.8, color + "25");
+    circle(c, x, y, 15, "#10181e");
+    circle(c, x, y, 14, color, 2);
+    stamp(c, key, x, y, 19, color);
+  }
+  for (const b of f.b) {
+    const color = teams[f.p[b.owner].id];
+    line(c, b.x, b.y, b.x - b.vx * 0.055, b.y - b.vy * 0.055, color + "55", 5);
+    line(c, b.x, b.y, b.x - b.vx * 0.027, b.y - b.vy * 0.027, color, 3);
+    circle(c, b.x, b.y, 7, color + "44");
+    circle(c, b.x, b.y, 4.5, color);
+    circle(c, b.x, b.y, 2.6, "#fffde4");
+  }
+  f.p.forEach((o, i) => {
+    const { x, y, hp, angle, vx, vy, cloak, locked } = o,
+      col = teams[o.id];
+    if (!hp) {
+      circle(c, x, y, 15, "#05080c55");
       return;
     }
     c.save();
-    c.rotate(Math.hypot(vx, vy) > 1 ? Math.atan2(vy, vx) : angle);
-    for (let k of [-13, 13]) {
-      box(-17, k - 4, 34, 8, "#101420");
-      for (let t = -15; t < 16; t += 5) box(t, k - 3, 3, 6, C[4]);
-    }
-    box(-15, -10, 30, 20, a);
-    box(-12, -8, 7, 16, "#0005");
-    c.restore();
-    c.rotate(angle);
-    box(0, -5, 27, 10, "#101420");
-    box(0, -3, 26, 6, a);
-    dot(0, 0, 11, "#111723");
-    dot(0, 0, 9, a);
-    dot(-2, 0, 4, "#0005");
-    c.restore();
-    box(x - 17, y < 32 ? y + 23 : y - 27, 34, 4, "#080b10");
-    box(
-      x - 17,
-      y < 32 ? y + 23 : y - 27,
-      (34 * hp) / 100,
-      4,
-      locked ? C[9] : a,
+    c.translate(x, y);
+    if (cloak) c.globalAlpha = 0.36;
+    let rad = 23;
+    for (const [key, [tint]] of Object.entries(traits))
+      if (o[key] > 0) {
+        circle(c, 0, 0, rad, tint + "20");
+        circle(c, 0, 0, rad, tint, 2.5, -Math.PI / 2, (tau * o[key]) / o.spans[key]);
+        rad += 4;
+      }
+    const kick = Math.max(0, (kicks[i] || 0) - now) / 85;
+    tank(
+      c,
+      col,
+      Math.hypot(vx, vy) > 1 ? Math.atan2(vy, vx) : angle,
+      angle,
+      reduced.matches ? 0 : 4 * kick,
     );
+    if (kick && !reduced.matches)
+      circle(c, 28 * Math.cos(angle), 28 * Math.sin(angle), 7 * kick, "#fff1a9");
+    if (flash[i] > now && !reduced.matches) circle(c, 0, 0, 18, "#fff7");
+    c.restore();
+    const left = Math.max(1, Math.min(921, x - 19)),
+      top = y < 34 ? y + 24 : y - 30;
+    rect(c, left, top, 38, 6, "#060b10", 2);
+    rect(c, left + 1, top + 1, hp * 0.36, 4, col, 1);
+    if (locked) stamp(c, "bolt", left + 19, top + (y < 34 ? 10 : -7), 14, "#d3aeff");
   });
-  for (let b of balls) {
-    let a = C[5 + b.owner];
-    line(b.x, b.y, b.x - b.vx * 0.045, b.y - b.vy * 0.045, a + "99", 4);
-    dot(b.x, b.y, 5, a);
-    dot(b.x, b.y, 2, "white");
+  sparks = sparks.filter((s) => now - s.t < s.life);
+  for (const s of sparks) {
+    const k = (now - s.t) / s.life;
+    c.globalAlpha = 1 - k;
+    line(
+      c,
+      s.x + s.u * k,
+      s.y + s.v * k,
+      s.x + s.u * (k + 0.17),
+      s.y + s.v * (k + 0.17),
+      s.color,
+      2.6,
+    );
   }
+  c.globalAlpha = 1;
 }

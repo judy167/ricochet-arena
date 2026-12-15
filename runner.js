@@ -10,7 +10,14 @@ function runner(code, label) {
   }catch(e){self.postMessage({seq,error:String(e).slice(0,200)})}
  };`;
   const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  const w = new Worker(url);
+  const unavailable = "当前环境无法启动独立脚本，请用浏览器打开游戏";
+  let w;
+  try {
+    w = new Worker(url);
+  } catch {
+    URL.revokeObjectURL(url);
+    throw Error(label + " · " + unavailable);
+  }
   let seq = 0,
     waiting = null,
     failed = "";
@@ -25,7 +32,9 @@ function runner(code, label) {
   }
   w.onerror = (e) => {
     e.preventDefault();
-    fail("脚本错误 L" + Math.max(1, e.lineno - 2) + ": " + e.message);
+    if (!e.message) return fail(unavailable);
+    const line = Number.isFinite(e.lineno) && e.lineno > 0 ? " L" + Math.max(1, e.lineno - 2) : "";
+    fail("脚本错误" + line + ": " + e.message);
   };
   w.onmessage = ({ data: d }) => {
     if (!waiting || d?.seq !== seq) return;

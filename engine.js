@@ -1,8 +1,5 @@
 "use strict";
-const geometry =
-  typeof module === "undefined"
-    ? { dist, spawn, randomStream }
-    : require("./arena");
+const geometry = typeof module === "undefined" ? { dist, spawn, randomStream } : require("./arena");
 const RULES = Object.freeze({
   speed: 150,
   radius: 16,
@@ -30,8 +27,7 @@ function chance(d) {
   return 0.05 + 0.95 * Math.min(1, Math.max(0, (d - 32) / 32)) ** 3;
 }
 function action(a) {
-  const num = (x) =>
-    Number.isFinite(x) ? Math.max(-1e6, Math.min(1e6, x)) : 0;
+  const num = (x) => (Number.isFinite(x) ? Math.max(-1e6, Math.min(1e6, x)) : 0);
   const dx = num(a?.dx),
     dy = num(a?.dy),
     k = Math.max(1, Math.hypot(dx, dy));
@@ -52,7 +48,8 @@ function game(map) {
     vx: 0,
     vy: 0,
     hp: R.hp,
-    angle: i * Math.PI,
+    id: map.seats?.[i] ?? i,
+    angle: Math.atan2(270 - y, 480 - x),
     cd: 0,
     lock: 0,
     locked: false,
@@ -71,9 +68,7 @@ function game(map) {
     seq = 0,
     items = structuredClone(map.items);
   const zone = (o) =>
-    map.zones.find(
-      (z) => o.x >= z.x && o.x <= z.x + z.w && o.y >= z.y && o.y <= z.y + z.h,
-    )?.type;
+    map.zones.find((z) => o.x >= z.x && o.x <= z.x + z.w && o.y >= z.y && o.y <= z.y + z.h)?.type;
   const status = (o) => {
     o.zone = zone(o);
     if (o.zone === "storm") o.lock = 100;
@@ -90,32 +85,38 @@ function game(map) {
     cloak: o.cloak / 100,
     spans: { ...o.spans },
   });
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const living = () => p.filter((o) => o.hp > 0);
   function view(i) {
+    const foes = living()
+      .filter((o) => o !== p[i] && !o.cloak)
+      .sort((a, b) => distance(a, p[i]) - distance(b, p[i]) || a.id - b.id)
+      .map(snap);
     return structuredClone({
       W: 960,
       H: 540,
       t: time / 100,
       me: snap(p[i]),
-      foe: p[1 - i].cloak ? null : snap(p[1 - i]),
+      foes,
+      foe: foes[0] ?? null,
       rules: R,
       paths: map.paths,
       walls: map.walls,
       zones: map.zones,
       items,
-      balls: balls.map(
-        ({ id, x, y, vx, vy, bounces, owner, left, damage, until }) => ({
-          id,
-          x,
-          y,
-          vx,
-          vy,
-          bounces,
-          mine: owner === i,
-          left,
-          damage,
-          free: Math.max(0, (until - time) / 100),
-        }),
-      ),
+      balls: balls.map(({ id, x, y, vx, vy, bounces, owner, left, damage, until }) => ({
+        id,
+        x,
+        y,
+        vx,
+        vy,
+        bounces,
+        owner: p[owner].id,
+        mine: owner === i,
+        left,
+        damage,
+        free: Math.max(0, (until - time) / 100),
+      })),
     });
   }
   function contact(x, y, r) {
@@ -143,8 +144,7 @@ function game(map) {
         z = (x - o.x) * u + (y - o.y) * v;
       x -= u * z;
       y -= v * z;
-      if (contact(x, y, 16) || x < 16 || y < 16 || x > 944 || y > 524)
-        return { x: o.x, y: o.y };
+      if (contact(x, y, 16) || x < 16 || y < 16 || x > 944 || y > 524) return { x: o.x, y: o.y };
     }
     return { x, y };
   }
@@ -152,23 +152,24 @@ function game(map) {
   function pickups() {
     if (time > 0 && time % 500 === 0) {
       for (let j = 0; j < 2; j++) {
-        const type = ["shield", "power", "prism", "cloak"][
-          Math.floor(loot() * 4)
-        ];
-        let item = geometry.spawn(map, items, p, loot, type);
+        const type = ["shield", "power", "prism", "cloak"][Math.floor(loot() * 4)];
+        let item = geometry.spawn(map, items, living(), loot, type);
         // With no match clock, a stalled game can eventually exhaust all free spots.
         while (!item && items.length) {
           items.shift();
-          item = geometry.spawn(map, items, p, loot, type);
+          item = geometry.spawn(map, items, living(), loot, type);
         }
         if (item) items.push(item);
       }
     }
     items = items.filter(({ x, y, type }) => {
-      const a = p.map((o) => Math.hypot(o.x - x, o.y - y));
-      if (Math.min(...a) > 29 || a[0] === a[1]) return true;
-      const o = p[+(a[1] < a[0])];
-      o[type] = duration(Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y));
+      const candidates = living()
+        .map((o) => ({ o, d: distance(o, { x, y }) }))
+        .sort((a, b) => a.d - b.d);
+      if (candidates.length < 2 || candidates[0].d > 29 || candidates[0].d === candidates[1].d)
+        return true;
+      const o = candidates[0].o;
+      o[type] = duration(Math.min(...candidates.slice(1).map((q) => distance(o, q.o))));
       o.spans[type] = o[type] / 100;
       o.picks++;
 
@@ -181,11 +182,8 @@ function game(map) {
     if (!a.fire || o.locked || o.cd) return;
     o.cloak = 0;
     o.cd = Math.round(R.cooldown * 100);
-    const foe = p[1 - i],
-      rate = chance(Math.hypot(foe.x - o.x, foe.y - o.y));
-    for (let angle of o.prism
-      ? [o.angle - 0.24, o.angle, o.angle + 0.24]
-      : [o.angle]) {
+    const rates = p.map((q) => chance(distance(q, o)));
+    for (let angle of o.prism ? [o.angle - 0.24, o.angle, o.angle + 0.24] : [o.angle]) {
       o.shots++;
       balls.push({
         id: ++seq,
@@ -198,12 +196,12 @@ function game(map) {
         left: R.range,
         bounces: 0,
         until: o.prism ? time + o.prism : 0,
-        accurate: roll() < rate,
+        accuracy: roll(),
+        rates,
       });
     }
   }
   function fly(b) {
-    const target = p[1 - b.owner];
     for (let j = 0; j < 2; j++) {
       const length = b.until > time ? 2 : Math.min(2, b.left);
       let x = b.x + (b.vx * length) / 400,
@@ -235,8 +233,20 @@ function game(map) {
       b.x = x;
       b.y = y;
       b.left -= length;
-      if (Math.hypot(target.x - x, target.y - y) <= 20) {
-        if (!b.accurate) p[b.owner].misses++;
+      // Only the closest overlapping live opponent can absorb this round.
+      let idx = -1,
+        best = R.radius + R.bulletRadius;
+      for (let i = 0; i < p.length; i++)
+        if (i !== b.owner && active[i]) {
+          const d = distance(p[i], b);
+          if (d < best || (d === best && (idx < 0 || p[i].id < p[idx].id))) {
+            idx = i;
+            best = d;
+          }
+        }
+      if (idx >= 0) {
+        const target = p[idx];
+        if (b.accuracy >= b.rates[idx]) p[b.owner].misses++;
         else if (!target.shield) {
           target.hp -= b.damage;
           p[b.owner].hits++;
@@ -247,23 +257,37 @@ function game(map) {
     }
     return true;
   }
+  let active = [],
+    lastDamage = 0;
+  const over = () => living().length <= 1 || time - lastDamage >= 6000;
   function step(raw, record) {
-    if (p.some((o) => o.hp === 0)) return true;
-    const a = [action(raw[0]), action(raw[1])],
+    if (over()) return true;
+    const a = p.map((_, i) => action(raw[i])),
       old = p.map(snap);
-    p.forEach((o, i) => shoot(o, i, a[i]));
+    p.forEach((o, i) => {
+      if (o.hp > 0) shoot(o, i, a[i]);
+    });
     for (let j = 0; j < 10; j++) {
-      const n = p.map((o, i) => move(o, a[i])),
-        apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) >= 32;
-      if (apart(...n)) p.forEach((o, i) => Object.assign(o, n[i]));
-      else {
-        let ok = n.map((a, i) => apart(a, p[1 - i]));
-        if (ok[0] !== ok[1]) {
-          let k = +ok[1];
-          Object.assign(p[k], n[k]);
-        }
+      active = p.map((o) => o.hp > 0);
+      const before = p.reduce((sum, o) => sum + o.hp, 0);
+      const n = p.map((o, i) => (active[i] ? move(o, a[i]) : o));
+      // Resolve conflicts as a batch. A blocked move may block a follower too.
+      for (let pass = 0; pass < p.length; pass++) {
+        const stop = new Set();
+        for (let u = 0; u < p.length; u++)
+          for (let v = u + 1; v < p.length; v++) {
+            if (!active[u] || !active[v] || distance(n[u], n[v]) >= 32) continue;
+            const left = distance(n[u], p[v]) < 32,
+              right = distance(n[v], p[u]) < 32;
+            if (left || !right) stop.add(u);
+            if (right || !left) stop.add(v);
+          }
+        if (!stop.size) break;
+        for (const i of stop) n[i] = p[i];
       }
+      p.forEach((o, i) => Object.assign(o, n[i]));
       for (const o of p) {
+        if (!o.hp) continue;
         o.lock = Math.max(0, o.lock - 1);
         status(o);
       }
@@ -276,10 +300,9 @@ function game(map) {
       }
       time++;
       pickups();
-      balls = balls.filter(
-        (b) => b.until > time || (b.left > 0 && b.bounces <= 1),
-      );
-      const done = p.some((o) => o.hp === 0);
+      balls = balls.filter((b) => b.until > time || (b.left > 0 && b.bounces <= 1));
+      if (p.reduce((sum, o) => sum + o.hp, 0) < before) lastDamage = time;
+      const done = over();
       p.forEach((o, i) => {
         o.vx = ((o.x - old[i].x) * 100) / (j + 1);
         o.vy = ((o.y - old[i].y) * 100) / (j + 1);
@@ -294,6 +317,10 @@ function game(map) {
     p,
     step,
     view,
+    get winner() {
+      const left = living();
+      return left.length === 1 ? left[0].id : null;
+    },
     get balls() {
       return balls;
     },
@@ -305,5 +332,4 @@ function game(map) {
     },
   };
 }
-if (typeof module !== "undefined")
-  module.exports = { game, chance, action, RULES };
+if (typeof module !== "undefined") module.exports = { game, chance, action, RULES };

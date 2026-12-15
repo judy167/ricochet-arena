@@ -1,63 +1,650 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>折射场 Ⅱ · 脚本竞技场</title>
-<style>
-*{box-sizing:border-box}
-body{background:var(--c0);color:var(--c10);font:15px 'Microsoft YaHei',sans-serif;margin:0}
-main{width:min(96%,1080px);margin:auto;padding:14px 0}
-nav,header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-h1{font-size:18px;letter-spacing:2px;margin:0}
-button,select{color:inherit;border:1px solid var(--c3);background:var(--c1);border-radius:5px;padding:7px 10px;font:inherit;cursor:pointer}
-button:hover,select:hover{border-color:var(--c5)}
-#play{color:var(--c0);background:var(--c5);font-weight:bold;min-width:76px}
-header{margin:14px 0;flex-wrap:nowrap}
-article{flex:1;color:var(--c5);font:bold 18px Consolas,monospace}
-article:last-child{color:var(--c6)}
-article div{display:flex;justify-content:space-between}
-i{display:block;height:9px;background:var(--c2);margin:5px 0}
-u{display:block;height:100%;background:currentColor}
-article:last-child u{float:right}
-small{display:block;font:12px 'Microsoft YaHei';opacity:.93}
-article:last-child small{text-align:right}
-center{min-width:18%;font:bold 23px Consolas,monospace}
-canvas{display:block;width:100%;outline:2px solid var(--c3)}
-footer{padding:12px 0;font-size:13px}
-#seek{width:100%;accent-color:var(--c5);margin:13px 0;cursor:pointer}
-dialog{background:var(--c0);color:inherit;border:1px solid var(--c3);width:min(95%,640px)}
-dialog::backdrop{background:#000a}
-table{width:100%;text-align:center;border-collapse:collapse}
-td,th{padding:7px;border-bottom:1px solid var(--c3)}
-tbody tr:hover{background:var(--c2);cursor:pointer}
-summary{cursor:pointer}
-details{line-height:1.8;font-size:14px;margin-top:14px}
-#state{text-align:center;font-weight:bold}
-body[data-s='1'] header{border-block:2px solid;padding:9px 0}
-body[data-s='1'] h1{font-family:Georgia,serif;font-style:italic}
-body[data-s='2'] canvas{box-shadow:4px 5px #090715}
-body[data-s='2'] button{border-radius:0;box-shadow:2px 2px #090715}
-body[data-s='2'] h1{letter-spacing:5px}
-
-button,input,select,textarea{font:inherit}input,textarea{background:var(--c1);color:inherit;border:1px solid var(--c3);border-radius:4px;padding:7px}#seed{width:114px}#seek{padding:0;margin:8px 0}#state{color:var(--c5)}#error{color:var(--c8);overflow-wrap:anywhere;font-weight:bold}#error:not(:empty){padding:12px;border:1px solid currentColor}dialog{width:min(94%,800px);padding:18px}textarea,pre{font:13px/1.55 Consolas,monospace;white-space:pre-wrap;width:100%;overflow:auto;overflow-wrap:anywhere}textarea{height:28vh;resize:vertical;white-space:pre;tab-size:2}pre{max-height:24vh}label{cursor:pointer}#file{max-width:100%}article small{min-height:18px}article b{font-size:17px}.pick{font-size:12px;font-weight:bold;color:var(--c10)}.row{justify-content:flex-start}summary{font-weight:bold}canvas{margin-top:5px}#seedbar{gap:6px}#readout{font:12px Consolas,monospace}#log{max-height:160px;overflow:auto}#log div{border-bottom:1px solid var(--c3);padding:4px}#hint{color:var(--c8)}
-@media(max-width:650px){body{font-size:13px}button,select,input{padding:6px}article,article b{font-size:14px}h1{font-size:15px}center{font-size:16px}small{font-size:11px}footer{font-size:12px}header{margin:10px 0}nav{gap:6px}dialog{padding:10px}}
-</style><main><nav><h1>折射场 Ⅱ</h1><div class=row><select id=skin aria-label=画面><option value=0>暗场转播</option><option value=1>浅色战术板</option><option value=2>像素街机</option></select><button id=edit>脚本调试</button><button id=rulesBtn>规则</button></div></nav>
-<header><article><div><span id=n0></span><b id=h0></b></div><i><u id=b0></u></i><small id=s0></small><small id=f0 class=pick></small></article>
-<center><span id=clock>00:00</span><small id=round></small></center><article><div><b id=h1></b><span id=n1></span></div><i><u id=b1></u></i><small id=s1></small><small id=f1 class=pick></small></article></header>
-<div role=alert id=error></div><canvas width=1920 height=1080></canvas>
-<footer><span>◇ 无敌　×2 强化　⋔ 三弹道　◌ 隐身</span><span id=state></span><span>冰原减速　火山灼烧　雷电禁射</span></footer>
-<div class=row><button id=play>暂停</button><button id=step>单步</button><button id=replay>重开</button><select id=speed aria-label=倍速><option value=.25>¼×</option><option value=.5>½×</option><option value=1 selected>1×</option><option value=2>2×</option><option value=4>4×</option><option value=8>8×</option></select><button id=swap>换边</button><button id=random>随机地图</button></div>
-<input type=range min=0 max=0 value=0 id=seek aria-label="回看已有画面">
-<div class=row id=seedbar><label>种子 <input id=seed inputmode=numeric maxlength=10></label><button id=load>载入</button><span id=readout></span></div>
-<details><summary>本局事件</summary><div id=log></div></details>
-<details id=rules><summary>规则与接口</summary>
-双方 100 HP，速度 150 像素/秒，伤害 20，冷却 0.6 秒，弹速 400 像素/秒。每 0.1 秒同时决策，不限时。<br>
-1 车长 = 32 像素。射程 15 车长，反弹扣 5，普通弹最多反弹一次，绝不自伤。按发射时的中心距离判定：2 车长外无额外惩罚；1.5 车长几何命中仅约 17% 生效；贴身 5%。<br>
-冰原仅保留 30% 移速。火山每秒扣 25。雷区内可移动，离开后继续禁射 1 秒。<br>
-增益在拾取时按两车中心距确定时长：32 像素为 3 秒，820 像素及以上为 10 秒，中间线性变化。隐身期间对方看不到你的状态，实际开火即现身（观战者可见半透明车体）。无敌挡所有伤害；强化让伤害及射速翻倍；三弹道在有效期内不限射程与反弹，结束时按实际路程和反弹次数清算。不同增益可叠加。开局 3 个增益，每 5 秒随机新增 2 个，不依赖拾取。三层矩形边线只保留约 1/4，中央横向通道无墙。<br>
-空格暂停，单步推进一次决策，进度条回看最近片段。重开和换边保留种子。内置 NEON、ASTRA 为原版脚本，不保证主动抢道具。脚本调试可载入自己的 JS。仅运行可信脚本。</details>
-</main><dialog id=editor><nav><h1>行为脚本</h1><button id=close>关闭</button></nav>
-<p class=row><select id=side><option value=0>选手 A</option><option value=1>选手 B</option></select><select id=preset><option value=neon>NEON</option><option value=astra>ASTRA</option><option value=example>拾取示例</option><option value=custom>自定义</option></select><input type=file id=file accept=".js,.txt"></p>
-<small>每 0.1 秒调用 decide(s,m)。仅接受 dx、dy、angle（弧度）、fire。s 是快照，m 每局清空。应用将重开本局。只导入可信代码。</small>
-<textarea id=source spellcheck=false aria-label="脚本源码"></textarea><div class=row><button id=apply>应用并重开</button><button id=export>导出 JS</button><button id=inspect>查看决策快照</button></div><p id=hint></p><pre id=debug></pre></dialog>
-<script>let styleId=0;
-/*LIB*/
-</script></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1" /><title>坦克大战</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #0d1114;
+      --deck: #1b2126;
+      --edge: #343c43;
+      --faint: #a8b1b7;
+      --white: #f4f6f7;
+      --gold: #ffcf4a;
+      --ink: #19160c;
+      --gap: clamp(8px, 1.5vw, 20px);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body {
+      margin: 0;
+      background: var(--base);
+      color: var(--white);
+      font:
+        15px/1.4 "Segoe UI",
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      min-height: 100dvh;
+      display: grid;
+      align-items: center;
+    }
+    main {
+      width: min(calc(100vw - 2 * var(--gap)), max(310px, calc((100dvh - 212px) * 16 / 9)), 1680px);
+      margin: auto;
+      padding: 12px 0;
+    }
+    header,
+    footer,
+    .group,
+    button,
+    .speed,
+    .hud,
+    .label,
+    .seatHead,
+    .options,
+    .modalHead,
+    .modalFoot,
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header,
+    .modalHead,
+    .seatHead,
+    footer,
+    .hud {
+      justify-content: space-between;
+    }
+    header {
+      height: 48px;
+      margin-bottom: 6px;
+    }
+    h1,
+    h2 {
+      margin: 0;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    h1 {
+      font-size: 23px;
+      transform: skew(-6deg);
+    }
+    h1 canvas {
+      width: 44px;
+      height: 44px;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    button,
+    .speed {
+      height: 42px;
+      padding: 0 15px;
+      border: 1px solid var(--edge);
+      border-radius: 9px;
+      justify-content: center;
+      background: var(--deck);
+      transition:
+        background 0.16s,
+        transform 0.16s;
+    }
+    button:not(:disabled):hover,
+    .speed:hover {
+      background: #313b42;
+    }
+    button:not(:disabled):active {
+      transform: scale(0.97);
+    }
+    :focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.42;
+    }
+    .square {
+      width: 42px;
+      padding: 0;
+      background: none;
+      border-color: transparent;
+    }
+    .primary {
+      background: var(--gold);
+      color: var(--ink);
+      border: 0;
+      font-size: 16px;
+      font-weight: 800;
+      min-width: 158px;
+      box-shadow: inset 0 -3px #0002;
+    }
+    .primary:not(:disabled):hover {
+      background: #ffe185;
+    }
+    #stage {
+      position: relative;
+      isolation: isolate;
+    }
+    #field {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+      border-radius: 10px;
+      background: #1d252d;
+      outline: 1px solid #465058;
+    }
+    #banner {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse, #080d12ed, #080d1288 62%, #080d1233);
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 10px;
+      text-align: center;
+      border-radius: 10px;
+      padding: 5%;
+    }
+    #banner svg {
+      color: var(--gold);
+      width: clamp(32px, 5vw, 72px);
+      height: auto;
+    }
+    #headline {
+      font-size: clamp(23px, 5vw, 72px);
+      font-weight: 900;
+      text-shadow: 0 4px 18px #000;
+      overflow-wrap: anywhere;
+      line-height: 1.18;
+      max-width: 18em;
+      animation: stamp 0.28s ease-out;
+    }
+    #banner.small #headline {
+      font-size: clamp(18px, 3vw, 36px);
+    }
+    #banner.small svg {
+      display: none;
+    }
+    #banner.small {
+      background: #0a0f1588;
+    }
+    #stage {
+      container-type: inline-size;
+    }
+    #banner.long #headline {
+      font-size: clamp(14px, 4.7cqw, 48px);
+      max-width: 100%;
+      text-wrap: balance;
+    }
+    #banner.error #headline {
+      font-size: clamp(12px, 3.3cqw, 18px);
+      max-width: 100%;
+      max-height: 41cqw;
+      overflow: auto;
+    }
+    #banner.error svg {
+      display: none;
+    }
+    #banner.long {
+      padding: 3%;
+      gap: 4px;
+    }
+    #banner.long svg {
+      width: 8cqw;
+    }
+    @keyframes stamp {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(1.08);
+      }
+    }
+    .hud {
+      height: 42px;
+      position: relative;
+    }
+    .label {
+      min-width: 0;
+      max-width: 40%;
+      font-weight: 700;
+      gap: 10px;
+    }
+    .label.right {
+      flex-direction: row-reverse;
+    }
+    .label span {
+      min-width: 0;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .label b {
+      font-size: 20px;
+      color: var(--team);
+      line-height: 1;
+    }
+    .label i {
+      display: block;
+      width: 21px;
+      height: 11px;
+      transform: skew(-20deg);
+      background: repeating-linear-gradient(90deg, var(--team) 0 5px, transparent 5px 8px);
+      flex: none;
+      margin: 0 2px;
+    }
+    .label.out span {
+      color: #859098;
+      text-decoration: line-through;
+    }
+    .label.out i {
+      opacity: 0.45;
+    }
+    #round {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-weight: 700;
+      color: var(--faint);
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    footer {
+      margin-top: 6px;
+      gap: 12px;
+    }
+    .group {
+      gap: 3px;
+      background: #161b20;
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .group button {
+      height: 38px;
+      background: none;
+      border: none;
+      color: var(--faint);
+    }
+    button[aria-pressed="true"],
+    .options button[aria-pressed="true"] {
+      background: #364049;
+      color: var(--white);
+    }
+    .speed {
+      position: relative;
+      gap: 2px;
+      padding: 0 10px;
+      color: var(--faint);
+    }
+    select {
+      border: 0;
+      outline-offset: 4px;
+      background: transparent;
+      color: var(--white);
+      height: 100%;
+      padding: 0 4px;
+    }
+    option {
+      background: var(--deck);
+    }
+    #live {
+      margin: auto;
+      color: var(--faint);
+      font-size: 14px;
+    }
+    body.running #edit,
+    body.running #start,
+    body.running #counts {
+      display: none;
+    }
+    body.running footer {
+      justify-content: center;
+    }
+    dialog {
+      padding: clamp(12px, 2.4vw, 26px);
+      width: min(760px, 96vw);
+      max-width: 96vw;
+      max-height: 96dvh;
+      color: var(--white);
+      background: #161c21;
+      border: 1px solid var(--edge);
+      border-radius: 18px;
+      box-shadow: 0 18px 100px #0008;
+    }
+    dialog::backdrop {
+      background: #07090bc7;
+      backdrop-filter: blur(5px);
+    }
+    .modalHead {
+      margin-bottom: 14px;
+    }
+    .modalFoot {
+      justify-content: flex-end;
+      margin-top: 18px;
+      gap: 16px;
+    }
+    .modalFoot span {
+      color: var(--faint);
+      font-size: 13px;
+      margin-right: auto;
+    }
+    #seats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .seat {
+      min-width: 0;
+      background: #20272d;
+      border: 1px solid #354049;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .seat[data-state="ready"] {
+      background: color-mix(in srgb, var(--team) 5%, #1c2328);
+      border-color: color-mix(in srgb, var(--team) 35%, #283239);
+    }
+    .seatHead {
+      gap: 6px;
+    }
+    .seat canvas {
+      width: 40px;
+      height: 40px;
+    }
+    .seat input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      padding: 8px 6px;
+      background: #10161bc4;
+      border-radius: 6px;
+      border: 1px solid var(--edge);
+      font-weight: 650;
+    }
+    .seat input::placeholder {
+      color: #aeb7bf;
+    }
+    .seat .square {
+      color: var(--faint);
+      flex: none;
+      width: 32px;
+    }
+    .options {
+      gap: 6px;
+      margin: 12px 0 10px;
+    }
+    .options button {
+      flex: 1;
+      padding: 0 4px;
+      font-size: 14px;
+      background: #151c21;
+    }
+    .options button:last-child {
+      flex: 1.4;
+    }
+    .options button[aria-pressed="true"] {
+      color: var(--team);
+      border-color: var(--team);
+      background: #131a1f;
+    }
+    .msg {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 21px;
+      color: var(--faint);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .msg svg {
+      flex: none;
+      width: 16px;
+    }
+    .seat[data-state="ready"] .msg {
+      color: var(--team);
+    }
+    .seat[data-state="error"] .msg {
+      color: #ff9581;
+    }
+    @media (max-width: 640px) {
+      h1 {
+        font-size: 19px;
+      }
+      header {
+        margin-bottom: 0;
+      }
+      .hud {
+        height: 34px;
+      }
+      .label {
+        gap: 5px;
+        font-size: 13px;
+      }
+      .label b {
+        font-size: 16px;
+      }
+      .label i {
+        width: 13px;
+        height: 9px;
+      }
+      #round {
+        font-size: 12px;
+      }
+      .group button {
+        padding: 0 8px;
+        font-size: 13px;
+      }
+      .primary {
+        min-width: 0;
+        flex: 1;
+        font-size: 14px;
+        padding: 0 10px;
+      }
+      .speed {
+        padding: 0 6px;
+      }
+      .speed svg {
+        display: none;
+      }
+      footer {
+        gap: 6px;
+      }
+      #edit {
+        padding: 0 10px;
+        font-size: 14px;
+      }
+      #seats {
+        gap: 8px;
+      }
+      .seat {
+        padding: 8px;
+      }
+      .seat canvas {
+        width: 25px;
+        height: 25px;
+      }
+      .seatHead {
+        gap: 3px;
+      }
+      .seat .square {
+        width: 22px;
+      }
+      .seat input[type="text"] {
+        font-size: 13px;
+      }
+      .options {
+        flex-wrap: wrap;
+        margin: 6px 0;
+      }
+      .options button:last-child {
+        flex-basis: 100%;
+      }
+      .modalFoot {
+        margin-top: 10px;
+      }
+      .modalFoot span {
+        font-size: 12px;
+      }
+      .msg {
+        font-size: 12px;
+      }
+      .modalHead {
+        margin-bottom: 6px;
+      }
+      .primary svg {
+        display: none;
+      }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      main {
+        width: min(98vw, calc((100dvh - 96px) * 16 / 9));
+        padding: 0;
+      }
+      header {
+        position: absolute;
+        top: 8px;
+        height: auto;
+        left: 0;
+        right: 4px;
+        align-items: flex-start;
+        pointer-events: none;
+      }
+      header h1 {
+        display: none;
+      }
+      header .actions {
+        margin-left: auto;
+        pointer-events: auto;
+        flex-direction: column;
+      }
+      #edit {
+        font-size: 0;
+        width: 42px;
+        padding: 0;
+        gap: 0;
+      }
+      main {
+        max-width: calc(100vw - 100px);
+      }
+      .hud {
+        height: 24px;
+      }
+      footer {
+        margin-top: 2px;
+      }
+      .group button {
+        padding: 0 6px;
+      }
+      .primary {
+        min-width: 0;
+        padding: 0 9px;
+      }
+      .speed svg {
+        display: none;
+      }
+    }
+    @media (max-width: 355px), (max-height: 340px) {
+      .group button {
+        padding: 0 5px;
+        font-size: 12px;
+      }
+      .primary {
+        padding: 0 5px;
+        font-size: 13px;
+      }
+      .speed {
+        padding: 0 2px;
+      }
+      footer {
+        gap: 3px;
+      }
+      footer .primary svg {
+        display: none;
+      }
+      .options button {
+        font-size: 12px;
+      }
+      .seat {
+        padding: 6px;
+      }
+      .seat canvas {
+        width: 20px;
+        height: 20px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+  <body>
+    <main>
+      <header>
+        <h1><canvas id="mark" width="100" height="100" aria-hidden="true"></canvas>坦克大战</h1>
+        <div class="actions" style="display: flex; gap: 6px">
+          <button id="sound" class="square" aria-label="静音"></button
+          ><button id="edit" aria-label="导入选手">导入选手</button>
+        </div>
+      </header>
+      <div class="hud" id="north"><span id="round"></span></div>
+      <div id="stage">
+        <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地"></canvas>
+        <div id="banner" role="status" hidden><div id="headline"></div></div>
+      </div>
+      <div class="hud" id="south"></div>
+      <footer>
+        <div class="group" id="counts" role="group" aria-label="比赛局数">
+          <button data-count="11" aria-pressed="true">11 局</button
+          ><button data-count="21" aria-pressed="false">21 局</button
+          ><button data-count="31" aria-pressed="false">31 局</button>
+        </div>
+        <label class="speed"
+          ><select id="speed" aria-label="比赛速度">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+          </select></label
+        ><button id="start" class="primary">开始比赛</button>
+      </footer>
+    </main>
+    <dialog id="editor" aria-labelledby="rosterTitle">
+      <div class="modalHead">
+        <h2 id="rosterTitle">导入选手</h2>
+        <button class="square" id="close" aria-label="取消"></button>
+      </div>
+      <div id="seats"></div>
+      <div class="modalFoot">
+        <span id="ready" aria-live="polite"></span
+        ><button id="apply" class="primary" disabled>完成导入</button>
+      </div>
+    </dialog>
+    <script>
+      /*LIB*/
+    </script>
+  </body>
+</html>

@@ -5,8 +5,9 @@ let layouts = new Set(),
   hi = 0,
   overlap = false;
 for (let i = 0; i < 200; i++) {
-  const m = arena(i);
-  A.deepEqual(m, arena(i));
+  const seats = [0, 1, 2, 3];
+  const m = arena(i, seats);
+  A.deepEqual(m, arena(i, seats));
   layouts.add(JSON.stringify(m.paths));
   A.equal(new Set(m.paths.map((l) => l.ring)).size, 3);
   let kept = 0,
@@ -27,16 +28,11 @@ for (let i = 0; i < 200; i++) {
     );
     for (let { a, b } of sides) {
       const horizontal = a[1] === b[1];
-      A(
-        horizontal
-          ? [y, 540 - y].includes(a[1])
-          : a[0] === b[0] && [x, 960 - x].includes(a[0]),
-      );
+      A(horizontal ? [y, 540 - y].includes(a[1]) : a[0] === b[0] && [x, 960 - x].includes(a[0]));
       let len = Math.hypot(a[0] - b[0], a[1] - b[1]);
       A(len >= 35);
       kept += len;
-      for (let z of m.zones)
-        if (dist(z.x + 48, z.y + 36, { a, b }).d < 30) overlap = true;
+      for (let z of m.zones) if (dist(z.x + 48, z.y + 36, { a, b }).d < 30) overlap = true;
     }
   }
   lo = Math.min(lo, kept / total);
@@ -47,7 +43,7 @@ for (let i = 0; i < 200; i++) {
   A.equal(m.items.length, 3);
   A.equal(new Set(m.items.map((u) => u.type)).size, 3);
   const open = (x, y) => m.segs.every((l) => dist(x, y, l).d >= 22);
-  let seen = new Set([27 * 96 + 7]),
+  let seen = new Set([6 * 96 + 6]),
     q = [...seen];
   for (let j = 0; j < q.length; j++) {
     let p = q[j];
@@ -61,13 +57,13 @@ for (let i = 0; i < 200; i++) {
       }
     }
   }
-  for (let { x, y } of [...m.items, { x: 890, y: 270 }, { x: 480, y: 270 }])
+  for (let { x, y } of [
+    ...m.items,
+    ...m.start.map(([x, y]) => ({ x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10 })),
+    { x: 480, y: 270 },
+  ])
     A(seen.has((y / 10) * 96 + x / 10));
 }
 A(overlap);
 A.equal(layouts.size, 200);
-console.log(
-  "200 unique layouts, connected spawns, center, items. Wall retention",
-  lo,
-  hi,
-);
+console.log("200 unique layouts, connected spawns, center, items. Wall retention", lo, hi);

@@ -1,65 +1,650 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>折射场 Ⅱ · 脚本竞技场</title>
-<style>
-*{box-sizing:border-box}
-body{background:var(--c0);color:var(--c10);font:15px 'Microsoft YaHei',sans-serif;margin:0}
-main{width:min(96%,1080px);margin:auto;padding:14px 0}
-nav,header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-h1{font-size:18px;letter-spacing:2px;margin:0}
-button,select{color:inherit;border:1px solid var(--c3);background:var(--c1);border-radius:5px;padding:7px 10px;font:inherit;cursor:pointer}
-button:hover,select:hover{border-color:var(--c5)}
-#play{color:var(--c0);background:var(--c5);font-weight:bold;min-width:76px}
-header{margin:14px 0;flex-wrap:nowrap}
-article{flex:1;color:var(--c5);font:bold 18px Consolas,monospace}
-article:last-child{color:var(--c6)}
-article div{display:flex;justify-content:space-between}
-i{display:block;height:9px;background:var(--c2);margin:5px 0}
-u{display:block;height:100%;background:currentColor}
-article:last-child u{float:right}
-small{display:block;font:12px 'Microsoft YaHei';opacity:.93}
-article:last-child small{text-align:right}
-center{min-width:18%;font:bold 23px Consolas,monospace}
-canvas{display:block;width:100%;outline:2px solid var(--c3)}
-footer{padding:12px 0;font-size:13px}
-#seek{width:100%;accent-color:var(--c5);margin:13px 0;cursor:pointer}
-dialog{background:var(--c0);color:inherit;border:1px solid var(--c3);width:min(95%,640px)}
-dialog::backdrop{background:#000a}
-table{width:100%;text-align:center;border-collapse:collapse}
-td,th{padding:7px;border-bottom:1px solid var(--c3)}
-tbody tr:hover{background:var(--c2);cursor:pointer}
-summary{cursor:pointer}
-details{line-height:1.8;font-size:14px;margin-top:14px}
-#state{text-align:center;font-weight:bold}
-body[data-s='1'] header{border-block:2px solid;padding:9px 0}
-body[data-s='1'] h1{font-family:Georgia,serif;font-style:italic}
-body[data-s='2'] canvas{box-shadow:4px 5px #090715}
-body[data-s='2'] button{border-radius:0;box-shadow:2px 2px #090715}
-body[data-s='2'] h1{letter-spacing:5px}
-
-button,input,select,textarea{font:inherit}input,textarea{background:var(--c1);color:inherit;border:1px solid var(--c3);border-radius:4px;padding:7px}#seed{width:114px}#seek{padding:0;margin:8px 0}#state{color:var(--c5)}#error{color:var(--c8);overflow-wrap:anywhere;font-weight:bold}#error:not(:empty){padding:12px;border:1px solid currentColor}dialog{width:min(94%,800px);padding:18px}textarea,pre{font:13px/1.55 Consolas,monospace;white-space:pre-wrap;width:100%;overflow:auto;overflow-wrap:anywhere}textarea{height:28vh;resize:vertical;white-space:pre;tab-size:2}pre{max-height:24vh}label{cursor:pointer}#file{max-width:100%}article small{min-height:18px}article b{font-size:17px}.pick{font-size:12px;font-weight:bold;color:var(--c10)}.row{justify-content:flex-start}summary{font-weight:bold}canvas{margin-top:5px}#seedbar{gap:6px}#readout{font:12px Consolas,monospace}#log{max-height:160px;overflow:auto}#log div{border-bottom:1px solid var(--c3);padding:4px}#hint{color:var(--c8)}
-@media(max-width:650px){body{font-size:13px}button,select,input{padding:6px}article,article b{font-size:14px}h1{font-size:15px}center{font-size:16px}small{font-size:11px}footer{font-size:12px}header{margin:10px 0}nav{gap:6px}dialog{padding:10px}}
-</style><main><nav><h1>折射场 Ⅱ</h1><div class=row><select id=skin aria-label=画面><option value=0>暗场转播</option><option value=1>浅色战术板</option><option value=2>像素街机</option></select><button id=edit>脚本调试</button><button id=rulesBtn>规则</button></div></nav>
-<header><article><div><span id=n0></span><b id=h0></b></div><i><u id=b0></u></i><small id=s0></small><small id=f0 class=pick></small></article>
-<center><span id=clock>00:00</span><small id=round></small></center><article><div><b id=h1></b><span id=n1></span></div><i><u id=b1></u></i><small id=s1></small><small id=f1 class=pick></small></article></header>
-<div role=alert id=error></div><canvas width=1920 height=1080></canvas>
-<footer><span>◇ 无敌　×2 强化　⋔ 三弹道　◌ 隐身</span><span id=state></span><span>冰原减速　火山灼烧　雷电禁射</span></footer>
-<div class=row><button id=play>暂停</button><button id=step>单步</button><button id=replay>重开</button><select id=speed aria-label=倍速><option value=.25>¼×</option><option value=.5>½×</option><option value=1 selected>1×</option><option value=2>2×</option><option value=4>4×</option><option value=8>8×</option></select><button id=swap>换边</button><button id=random>随机地图</button></div>
-<input type=range min=0 max=0 value=0 id=seek aria-label="回看已有画面">
-<div class=row id=seedbar><label>种子 <input id=seed inputmode=numeric maxlength=10></label><button id=load>载入</button><span id=readout></span></div>
-<details><summary>本局事件</summary><div id=log></div></details>
-<details id=rules><summary>规则与接口</summary>
-双方 100 HP，速度 150 像素/秒，伤害 20，冷却 0.6 秒，弹速 400 像素/秒。每 0.1 秒同时决策，不限时。<br>
-1 车长 = 32 像素。射程 15 车长，反弹扣 5，普通弹最多反弹一次，绝不自伤。按发射时的中心距离判定：2 车长外无额外惩罚；1.5 车长几何命中仅约 17% 生效；贴身 5%。<br>
-冰原仅保留 30% 移速。火山每秒扣 25。雷区内可移动，离开后继续禁射 1 秒。<br>
-增益在拾取时按两车中心距确定时长：32 像素为 3 秒，820 像素及以上为 10 秒，中间线性变化。隐身期间对方看不到你的状态，实际开火即现身（观战者可见半透明车体）。无敌挡所有伤害；强化让伤害及射速翻倍；三弹道在有效期内不限射程与反弹，结束时按实际路程和反弹次数清算。不同增益可叠加。开局 3 个增益，每 5 秒随机新增 2 个，不依赖拾取。三层矩形边线只保留约 1/4，中央横向通道无墙。<br>
-空格暂停，单步推进一次决策，进度条回看最近片段。重开和换边保留种子。内置 NEON、ASTRA 为原版脚本，不保证主动抢道具。脚本调试可载入自己的 JS。仅运行可信脚本。</details>
-</main><dialog id=editor><nav><h1>行为脚本</h1><button id=close>关闭</button></nav>
-<p class=row><select id=side><option value=0>选手 A</option><option value=1>选手 B</option></select><select id=preset><option value=neon>NEON</option><option value=astra>ASTRA</option><option value=example>拾取示例</option><option value=custom>自定义</option></select><input type=file id=file accept=".js,.txt"></p>
-<small>每 0.1 秒调用 decide(s,m)。仅接受 dx、dy、angle（弧度）、fire。s 是快照，m 每局清空。应用将重开本局。只导入可信代码。</small>
-<textarea id=source spellcheck=false aria-label="脚本源码"></textarea><div class=row><button id=apply>应用并重开</button><button id=export>导出 JS</button><button id=inspect>查看决策快照</button></div><p id=hint></p><pre id=debug></pre></dialog>
-<script>let styleId=0;
-const sources={"neon":"function decide(s,m){\n// Compatibility for original contestants: keep moving without tracking an invisible foe.\nif (!s.foe) return {dx:s.me.vx/150,dy:s.me.vy/150,angle:s.me.angle,fire:false};\nconst W=s.W||960,H=s.H||540,me=s.me,foe=s.foe,walls=s.walls||[],zones=s.zones||[],balls=s.balls||[];\nconst R=16,BR=4,BS=400,TS=150,DT=0.1,PI=Math.PI,TAU=PI*2;\nconst abs=Math.abs,min=Math.min,max=Math.max,hypot=Math.hypot,cos=Math.cos,sin=Math.sin,atan2=Math.atan2,sqrt=Math.sqrt,floor=Math.floor;\nconst clamp=(v,a,b)=>v\u003ca?a:v>b?b:v;\nconst inZone=(x,y,t)=>{for(let i=0;i\u003czones.length;i++){const z=zones[i];if(z.type===t&&x>=z.x&&x\u003c=z.x+z.w&&y>=z.y&&y\u003c=z.y+z.h)return 1;}return 0;};\nconst zPen=(x,y,cd,dan)=>{let p=0;for(let i=0;i\u003czones.length;i++){const z=zones[i];if(x>=z.x&&x\u003c=z.x+z.w&&y>=z.y&&y\u003c=z.y+z.h){const ex=min(x-z.x,z.x+z.w-x,y-z.y,z.y+z.h-y);if(z.type==='lava')p-=2200+ex*22;else if(z.type==='storm')p-=(cd\u003c0.35?420:140)+ex*4;else if(z.type==='ice')p-=(dan?540:160)+ex*2;}}return p;};\nconst clearPt=(x,y,r)=>{if(x\u003cr||x>W-r||y\u003cr||y>H-r)return 0;for(let i=0;i\u003cwalls.length;i++){const w=walls[i],qx=clamp(x,w.x,w.x+w.w),qy=clamp(y,w.y,w.y+w.h);if((x-qx)*(x-qx)+(y-qy)*(y-qy)\u003cr*r)return 0;}return 1;};\nconst pushWalls=(x,y,r)=>{for(let k=0;k\u003c2;k++){x=clamp(x,r,W-r);y=clamp(y,r,H-r);for(let i=0;i\u003cwalls.length;i++){const w=walls[i],cx=clamp(x,w.x,w.x+w.w),cy=clamp(y,w.y,w.y+w.h),rx=x-cx,ry=y-cy,d2=rx*rx+ry*ry;if(d2\u003cr*r){if(d2>1e-6){const d=sqrt(d2);x=cx+rx*r/d;y=cy+ry*r/d;}else{const dl=x-w.x,dr=w.x+w.w-x,dt=y-w.y,db=w.y+w.h-y,mn=min(dl,dr,dt,db);if(mn===dl)x=w.x-r;else if(mn===dr)x=w.x+w.w+r;else if(mn===dt)y=w.y-r;else y=w.y+w.h+r;}}}}return [x,y];};\nconst stepTank=(x,y,vx,vy,dt,ox,oy)=>{let p=pushWalls(x+vx*dt,y+vy*dt,R),nx=p[0],ny=p[1];if(ox!==undefined){const rx=nx-ox,ry=ny-oy,d2=rx*rx+ry*ry;if(d2\u003c1024&&d2>1e-6){const d=sqrt(d2);p=pushWalls(ox+rx*32/d,oy+ry*32/d,R);nx=p[0];ny=p[1];}}return [nx,ny];};\nconst hasLOS=(x1,y1,x2,y2)=>{const dx=x2-x1,dy=y2-y1;for(let i=0;i\u003cwalls.length;i++){const w=walls[i],x0=w.x-BR,x1w=w.x+w.w+BR,y0=w.y-BR,y1w=w.y+w.h+BR;let tx0,tx1,ty0,ty1;if(abs(dx)\u003c1e-6){if(x1\u003c=x0||x1>=x1w)continue;tx0=-1e9;tx1=1e9;}else{const iv=1/dx,a=(x0-x1)*iv,c=(x1w-x1)*iv;tx0=a\u003cc?a:c;tx1=a\u003cc?c:a;}if(abs(dy)\u003c1e-6){if(y1\u003c=y0||y1>=y1w)continue;ty0=-1e9;ty1=1e9;}else{const iv=1/dy,a=(y0-y1)*iv,c=(y1w-y1)*iv;ty0=a\u003cc?a:c;ty1=a\u003cc?c:a;}const te=tx0>ty0?tx0:ty0,tl=tx1\u003cty1?tx1:ty1;if(tl>=te&&te>0&&te\u003c1)return 0;}return 1;};\nconst traceBall=(x,y,vx,vy,b0,maxT)=>{const segs=[];let t=0,b=b0;for(let it=0;it\u003c3-b0;it++){let bt=maxT-t,ax=0;if(vx>1e-6){const tt=(W-BR-x)/vx;if(tt>=0&&tt\u003cbt){bt=tt;ax=1;}}else if(vx\u003c-1e-6){const tt=(BR-x)/vx;if(tt>=0&&tt\u003cbt){bt=tt;ax=1;}}if(vy>1e-6){const tt=(H-BR-y)/vy;if(tt>=0&&tt\u003c=bt+1e-5){if(abs(tt-bt)\u003c1e-5)ax|=2;else{bt=tt;ax=2;}}}else if(vy\u003c-1e-6){const tt=(BR-y)/vy;if(tt>=0&&tt\u003c=bt+1e-5){if(abs(tt-bt)\u003c1e-5)ax|=2;else{bt=tt;ax=2;}}}for(let i=0;i\u003cwalls.length;i++){const w=walls[i],x0=w.x-BR,x1=w.x+w.w+BR,y0=w.y-BR,y1=w.y+w.h+BR;let tx0,tx1,ty0,ty1;if(abs(vx)\u003c1e-6){if(x\u003c=x0||x>=x1)continue;tx0=-1e9;tx1=1e9;}else{const iv=1/vx,a=(x0-x)*iv,c=(x1-x)*iv;tx0=a\u003cc?a:c;tx1=a\u003cc?c:a;}if(abs(vy)\u003c1e-6){if(y\u003c=y0||y>=y1)continue;ty0=-1e9;ty1=1e9;}else{const iv=1/vy,a=(y0-y)*iv,c=(y1-y)*iv;ty0=a\u003cc?a:c;ty1=a\u003cc?c:a;}const te=tx0>ty0?tx0:ty0,tl=tx1\u003cty1?tx1:ty1;if(tl>=te&&te>1e-4&&te\u003c=bt+1e-5){const nax=abs(tx0-ty0)\u003c1e-5?3:(tx0>ty0?1:2);if(abs(te-bt)\u003c1e-5)ax|=nax;else{bt=te;ax=nax;}}}segs.push([x,y,vx,vy,t,t+bt,b]);if(!ax||b>=2||t+bt>=maxT-1e-4)break;x+=vx*bt;y+=vy*bt;t+=bt;b++;if(ax&1)vx=-vx;if(ax&2)vy=-vy;x+=vx*1e-4;y+=vy*1e-4;}return segs;};\nconst segDist=(seg,tx,ty,tvx,tvy,a0,a1)=>{const u0=max(a0,seg[4]),u1=min(a1,seg[5]);if(u1\u003cu0)return [1e9,0];const dtb=u0-seg[4],dtt=u0-a0,rx=seg[0]+seg[2]*dtb-(tx+tvx*dtt),ry=seg[1]+seg[3]*dtb-(ty+tvy*dtt),rvx=seg[2]-tvx,rvy=seg[3]-tvy,rv2=rvx*rvx+rvy*rvy,dur=u1-u0,tau=rv2>1e-6?clamp(-(rx*rvx+ry*rvy)/rv2,0,dur):0;return [hypot(rx+rvx*tau,ry+rvy*tau),u0+tau];};\nconst CS=30,GW=Math.ceil(W/CS),GH=Math.ceil(H/CS),GN=GW*GH,dIdx=[1,-1,GW,-GW];\nif(!m.init){\nm.init=1;m.side=me.x!==foe.x?(me.x\u003cfoe.x?1:-1):(me.y\u003cfoe.y?1:-1);m.lastHp=me.hp+foe.hp;m.stale=0;m.tick=0;m.iceS=0.55;m.foeCell=-1;m.ldx=0;m.ldy=0;\nconst px=new Float32Array(GN),py=new Float32Array(GN),ok=new Uint8Array(GN),zc=new Uint8Array(GN),adj=new Uint8Array(GN);\nfor(let gy=0;gy\u003cGH;gy++)for(let gx=0;gx\u003cGW;gx++){const i=gy*GW+gx,cx=gx*CS+CS*0.5,cy=gy*CS+CS*0.5,p=pushWalls(cx,cy,R);px[i]=p[0];py[i]=p[1];ok[i]=(abs(p[0]-cx)\u003cCS*0.6&&abs(p[1]-cy)\u003cCS*0.6&&clearPt(p[0],p[1],R-0.4))?1:0;zc[i]=inZone(p[0],p[1],'lava')?28:inZone(p[0],p[1],'storm')?4:inZone(p[0],p[1],'ice')?2:1;}\nfor(let gy=0;gy\u003cGH;gy++)for(let gx=0;gx\u003cGW;gx++){const i=gy*GW+gx;if(!ok[i])continue;if(gx+1\u003cGW&&ok[i+1]&&clearPt((px[i]+px[i+1])*0.5,(py[i]+py[i+1])*0.5,R-1)){adj[i]|=1;adj[i+1]|=2;}if(gy+1\u003cGH&&ok[i+GW]&&clearPt((px[i]+px[i+GW])*0.5,(py[i]+py[i+GW])*0.5,R-1)){adj[i]|=4;adj[i+GW]|=8;}}\nm.px=px;m.py=py;m.ok=ok;m.zc=zc;m.adj=adj;m.dist=new Int32Array(GN);\n}\nm.tick++;const hpSum=me.hp+foe.hp;if(hpSum\u003cm.lastHp){m.lastHp=hpSum;m.stale=0;}else m.stale++;\nif(m.prevIce&&m.prevCmd>0.9&&m.prevFree){const sp=hypot(me.x-m.prevX,me.y-m.prevY)/(DT*TS);if(sp>0.15&&sp\u003c0.98)m.iceS=m.iceS*0.6+sp*0.4;}\nconst purPt=m.stale>25?stepTank(foe.x,foe.y,foe.vx,foe.vy,0.4):[foe.x,foe.y];\nconst fgx=clamp(floor(purPt[0]/CS),0,GW-1),fgy=clamp(floor(purPt[1]/CS),0,GH-1);\nlet fCell=fgy*GW+fgx;\nif(!m.ok[fCell]){let bd=1e9;for(let dy=-2;dy\u003c=2;dy++)for(let dx=-2;dx\u003c=2;dx++){const nx=fgx+dx,ny=fgy+dy;if(nx>=0&&nx\u003cGW&&ny>=0&&ny\u003cGH){const u=ny*GW+nx;if(m.ok[u]){const d=hypot(purPt[0]-m.px[u],purPt[1]-m.py[u]);if(d\u003cbd){bd=d;fCell=u;}}}}}\nif(fCell!==m.foeCell){\nm.foeCell=fCell;const dist=m.dist;dist.fill(1e9);\nif(m.ok[fCell]){\ndist[fCell]=0;const hp=[fCell];\nwhile(hp.length){\nconst top=hp[0],last=hp.pop();\nif(hp.length){let p=0,n=hp.length;hp[0]=last;for(;;){let l=p*2+1,r=l+1,c=p;if(l\u003cn&&hp[l]\u003chp[c])c=l;if(r\u003cn&&hp[r]\u003chp[c])c=r;if(c===p)break;const tmp=hp[p];hp[p]=hp[c];hp[c]=tmp;p=c;}}\nconst u=top&1023,d=top>>>10;if(d>dist[u])continue;const a=m.adj[u];\nfor(let k=0;k\u003c4;k++)if(a&(1\u003c\u003ck)){const v=u+dIdx[k],nd=d+m.zc[v];if(nd\u003cdist[v]){dist[v]=nd;const val=(nd\u003c\u003c10)|v;let p=hp.length;hp.push(val);while(p>0){const pr=(p-1)>>1;if(hp[pr]\u003c=val)break;hp[p]=hp[pr];p=pr;}hp[p]=val;}}\n}}}\nconst navDist=(x,y)=>{const gx=clamp(floor(x/CS),0,GW-1),gy=clamp(floor(y/CS),0,GH-1),c=gy*GW+gx;let best=1e9;if(m.ok[c]&&m.dist[c]\u003c1e8){best=m.dist[c]*CS+hypot(x-m.px[c],y-m.py[c]);const a=m.adj[c];for(let k=0;k\u003c4;k++)if(a&(1\u003c\u003ck)){const u=c+dIdx[k];if(m.dist[u]\u003c1e8){const d=m.dist[u]*CS+hypot(x-m.px[u],y-m.py[u]);if(d\u003cbest)best=d;}}}else{for(let dy=-1;dy\u003c=1;dy++){const ny=gy+dy;if(ny\u003c0||ny>=GH)continue;for(let dx=-1;dx\u003c=1;dx++){const nx=gx+dx;if(nx\u003c0||nx>=GW)continue;const u=ny*GW+nx;if(m.ok[u]&&m.dist[u]\u003c1e8){const d=m.dist[u]*CS+hypot(x-m.px[u],y-m.py[u]);if(d\u003cbest)best=d;}}}}return best\u003c1e8?best:hypot(x-foe.x,y-foe.y);};\nconst haz=[],vHaz=[];\nlet nearSeg=null,nearT=1e9;\nfor(let i=0;i\u003cballs.length;i++){const b=balls[i],segs=traceBall(b.x,b.y,b.vx,b.vy,b.bounces,1.4);for(let j=0;j\u003csegs.length;j++){const sg=segs[j];if(!b.mine||sg[6]>0){haz.push(sg);const sd=segDist(sg,me.x,me.y,0,0,sg[4],sg[5]);if(sd[0]\u003c80&&sd[1]\u003cnearT){nearT=sd[1];nearSeg=sg;}}}}\nconst dNow=hypot(me.x-foe.x,me.y-foe.y),losNow=hasLOS(me.x,me.y,foe.x,foe.y);\nif(!foe.locked&&foe.cd\u003c=0.16&&dNow>1&&dNow\u003c540&&losNow){\nconst t0=max(0,foe.cd),a0=atan2(me.y-foe.y,me.x-foe.x);\nvHaz.push([foe.x,foe.y,cos(a0)*BS,sin(a0)*BS,t0,t0+1.1,0]);\nif(hypot(me.vx,me.vy)>20){const lt=dNow/BS,a1=atan2(me.y+me.vy*lt-foe.y,me.x+me.vx*lt-foe.x);vHaz.push([foe.x,foe.y,cos(a1)*BS,sin(a1)*BS,t0,t0+1.1,0]);}\n}\nconst myIce=inZone(me.x,me.y,'ice'),mySpd=myIce?TS*m.iceS:TS;\nconst cands=[[0,0]];\nfor(let k=0;k\u003c16;k++){const a=k*TAU/16;cands.push([cos(a),sin(a)]);}\nfor(let k=0;k\u003c4;k++){const a=k*PI*0.5;cands.push([cos(a)*0.5,sin(a)*0.5]);}\nif(nearSeg){const sl=hypot(nearSeg[2],nearSeg[3])||1,nx=-nearSeg[3]/sl,ny=nearSeg[2]/sl;cands.push([nx,ny],[-nx,-ny]);}\nconst strafeDir=((floor(s.t/2.6)+(m.side>0?0:1)+floor(m.stale/25))&1)?1:-1;\nconst stx=-(foe.y-me.y)/(dNow||1)*strafeDir,sty=(foe.x-me.x)/(dNow||1)*strafeDir;\nconst idealD=max(105,205+(me.hp>foe.hp?-35:me.hp\u003cfoe.hp?35:0)-(foe.locked?45:0)-m.stale*1.3);\nconst cautious=me.hp\u003c=20&&foe.hp\u003c=20?1.35:1;\nlet bestSc=-1e12,bestDx=0,bestDy=0,bestP1=[me.x,me.y],bestP2=[me.x,me.y];\nfor(let ci=0;ci\u003ccands.length;ci++){\nconst dx=cands[ci][0],dy=cands[ci][1];\nconst p1=stepTank(me.x,me.y,dx*mySpd,dy*mySpd,DT,foe.x,foe.y);\nconst v1x=(p1[0]-me.x)/DT,v1y=(p1[1]-me.y)/DT;\nconst p2=stepTank(p1[0],p1[1],dx*mySpd,dy*mySpd,DT,foe.x+foe.vx*DT,foe.y+foe.vy*DT);\nconst v2x=(p2[0]-p1[0])/DT,v2y=(p2[1]-p1[1])/DT;\nlet sc=0;\nfor(let i=0;i\u003chaz.length;i++){\nconst sg=haz[i];\nconst r1=segDist(sg,me.x,me.y,v1x,v1y,0,DT);\nif(r1[0]\u003c21.5)sc-=(600000-r1[1]*50000)*cautious;\nelse if(r1[0]\u003c32)sc-=(32-r1[0])*(32-r1[0])*18*cautious;\nconst r2=segDist(sg,p1[0],p1[1],v2x,v2y,DT,2*DT);\nif(r2[0]\u003c21.5)sc-=(90000-r2[1]*5000)*cautious;\nelse if(r2[0]\u003c34)sc-=(34-r2[0])*(34-r2[0])*8*cautious;\nconst r3=segDist(sg,p2[0],p2[1],0,0,2*DT,1.3);\nconst sf=24+(r3[1]-0.2)*mySpd*0.45;\nif(r3[0]\u003csf)sc-=(sf-r3[0])*(sf-r3[0])*1.4/(r3[1]+0.15)*cautious;\nif(r3[0]\u003c23&&r3[1]\u003c0.65)sc-=4200/(r3[1]+0.1)*cautious;\n}\nfor(let i=0;i\u003cvHaz.length;i++){const rv=segDist(vHaz[i],p2[0],p2[1],0,0,0,1.1);if(rv[0]\u003c29)sc-=(29-rv[0])*(29-rv[0])*0.75;}\nsc+=zPen(p1[0],p1[1],me.cd,haz.length>0)+0.35*zPen(p2[0],p2[1],me.cd,haz.length>0);\nconst clr=min(p1[0]-R,W-R-p1[0],p1[1]-R,H-R-p1[1]);\nif(clr\u003c24)sc-=(24-clr)*2.5;\nif(hypot(dx,dy)>0.5&&hypot(p2[0]-p1[0],p2[1]-p1[1])\u003cmySpd*DT*0.4)sc-=25;\nconst d1f=hypot(p1[0]-foe.x,p1[1]-foe.y),los1=hasLOS(p1[0],p1[1],foe.x,foe.y);\nif(!los1){\nsc-=navDist(p1[0],p1[1])*1.65;\nif(me.cd\u003c=0.25&&hasLOS(p2[0],p2[1],foe.x,foe.y))sc+=38;\nelse if(me.cd>0.3&&!foe.locked&&foe.cd\u003c=0.2&&me.hp\u003c=foe.hp)sc+=32;\n}else{\nsc-=abs(d1f-idealD)*0.75;\nsc+=((p1[0]-me.x)*stx+(p1[1]-me.y)*sty)*2.6;\nif(d1f\u003c92&&!(foe.hp\u003c=20&&me.hp>=40))sc-=(92-d1f)*2.6;\nif(me.cd\u003c=0.22)sc+=42;\n}\nsc+=3*(dx*m.ldx+dy*m.ldy);\nif(sc>bestSc){bestSc=sc;bestDx=dx;bestDy=dy;bestP1=p1;bestP2=p2;}\n}\nconst ml=hypot(bestDx,bestDy);if(ml>1){bestDx/=ml;bestDy/=ml;}\nconst bvx=(bestP1[0]-me.x)/DT,bvy=(bestP1[1]-me.y)/DT,bv2x=(bestP2[0]-bestP1[0])/DT,bv2y=(bestP2[1]-bestP1[1])/DT;\nconst predFoe=t=>{const et=min(t,0.55)+max(0,t-0.55)*0.18;return stepTank(foe.x,foe.y,foe.vx,foe.vy,et);};\nconst foeIce=inZone(foe.x,foe.y,'ice');\nlet bestAng=atan2(foe.y-me.y,foe.x-me.x),fire=false;\nif(!me.locked&&me.cd\u003c=0.001){\nlet sBest=-1e9,missBest=1e9,missAng=bestAng;\nconst testShot=ang=>{\nconst segs=traceBall(me.x,me.y,cos(ang)*BS,sin(ang)*BS,0,2.7);\nlet sc=-1e9,mm=1e9;\nfor(let i=0;i\u003csegs.length;i++){\nconst sg=segs[i];\nconst r0=segDist(sg,foe.x,foe.y,0,0,sg[4],sg[5]);\nconst pf=predFoe(r0[1]),evx=(pf[0]-foe.x)/(r0[1]||1),evy=(pf[1]-foe.y)/(r0[1]||1);\nconst r1=segDist(sg,foe.x,foe.y,evx,evy,sg[4],sg[5]);\nif(sg[6]>0){\nconst s1=segDist(sg,me.x,me.y,bvx,bvy,0,DT),s2=segDist(sg,bestP1[0],bestP1[1],bv2x,bv2y,DT,0.75),s3=segDist(sg,bestP2[0],bestP2[1],0,0,0.2,1.2);\nconst hitSelf=(s1[0]\u003c24)||(s2[0]\u003c25&&s2[1]\u003cr1[1])||(s3[0]\u003c23&&s3[1]\u003cr1[1]);\nif(hitSelf)return;\n}\nif(r1[0]\u003c19.5){\nconst v=1000-r1[1]*240-sg[6]*85-r1[0]*10+(r0[0]\u003c24?85:0)+(foeIce?85:0);\nif(v>sc)sc=v;\nif(r1[0]\u003cmm)mm=r1[0];\nbreak;\n}\nif(r1[0]\u003cmm)mm=r1[0];\nif(r1[0]\u003c32&&r1[1]\u003c1.05){const v=270-r1[0]*6.5-r1[1]*75-sg[6]*50;if(v>sc)sc=v;}\n}\nif(sc>sBest){sBest=sc;bestAng=ang;}\nif(mm\u003cmissBest){missBest=mm;missAng=ang;}\n};\ntestShot(bestAng);\nlet lt=dNow/BS;for(let k=0;k\u003c2;k++){const pf=predFoe(lt);lt=hypot(pf[0]-me.x,pf[1]-me.y)/BS;}\nconst pfL=predFoe(lt),aLead=atan2(pfL[1]-me.y,pfL[0]-me.x);\ntestShot(aLead);testShot(aLead+0.04);testShot(aLead-0.04);\nconst fl=stepTank(foe.x,foe.y,foe.vx,foe.vy,min(lt,0.9));testShot(atan2(fl[1]-me.y,fl[0]-me.x));\nconst tryRef=(isX,L)=>{const rx=isX?2*L-foe.x:foe.x,ry=isX?foe.y:2*L-foe.y,ft=hypot(rx-me.x,ry-me.y)/BS,pf=predFoe(ft),tx=isX?2*L-pf[0]:pf[0],ty=isX?pf[1]:2*L-pf[1];testShot(atan2(ty-me.y,tx-me.x));};\ntryRef(1,BR);tryRef(1,W-BR);tryRef(0,BR);tryRef(0,H-BR);\nfor(let i=0;i\u003cwalls.length;i++){const w=walls[i],l=w.x-BR,r=w.x+w.w+BR,t=w.y-BR,b=w.y+w.h+BR;if(me.x\u003cl&&foe.x\u003cl)tryRef(1,l);if(me.x>r&&foe.x>r)tryRef(1,r);if(me.y\u003ct&&foe.y\u003ct)tryRef(0,t);if(me.y>b&&foe.y>b)tryRef(0,b);}\nif(sBest\u003c520){\nconst off=(m.tick%3)*0.33;\nfor(let k=0;k\u003c24;k++)testShot((k+off)*TAU/24);\nif(missBest\u003c75){const st=[0.1,0.04,0.015,0.005];for(let k=0;k\u003c4;k++){const c=missAng;testShot(c+st[k]);testShot(c-st[k]);}}\n}\nfire=sBest>260||(m.stale>30&&sBest>140);\n}\nm.prevX=me.x;m.prevY=me.y;m.prevIce=myIce;m.prevCmd=ml;m.prevFree=clearPt(bestP1[0],bestP1[1],R+2);m.ldx=bestDx;m.ldy=bestDy;\nreturn {dx:bestDx,dy:bestDy,angle:bestAng,fire};\n}","astra":"function decide(s,m){\n// Compatibility for original contestants: keep moving without tracking an invisible foe.\nif (!s.foe) return {dx:s.me.vx/150,dy:s.me.vy/150,angle:s.me.angle,fire:false};\nlet {me:a,foe:b,walls:w,zones:z,W,H}=s,P=Math.PI,D=Math.hypot,C=Math.cos,S=Math.sin,A=Math.atan2,L=Math.min,G=Math.max,F=Math.floor,\nr=D(a.x-b.x,a.y-b.y),n=m.n=(m.n||0)+1;\nfunction zone(x,y){\nlet k=0;\nfor(let q of z)if(x>=q.x&&x\u003c=q.x+q.w&&y>=q.y&&y\u003c=q.y+q.h)k|=q.type==\"lava\"?1:q.type==\"ice\"?2:4;\nreturn k\n}\nfunction ok(x,y){\nif(x\u003c16||y\u003c16||x>W-16||y>H-16)return false;\nfor(let q of w)if(x>q.x-16&&x\u003cq.x+q.w+16&&y>q.y-16&&y\u003cq.y+q.h+16)return false;\nreturn true\n}\nif(!m.f){\nlet f=m.f=[[0,4,0,H,-1],[0,W-4,0,H,1],[1,4,0,W,-1],[1,H-4,0,W,1]];\nfor(let q of w){\nlet x=q.x-4,y=q.y-4,u=q.x+q.w+4,v=q.y+q.h+4;\nf.push([0,x,y,v,1],[0,u,y,v,-1],[1,y,x,u,1],[1,v,x,u,-1])\n}\nlet g=m.g=[];\nfor(let i=0;i\u003c880;i++){\nlet x=18+i%40*23.7,y=18+F(i/40)*24;\ng.push(ok(x,y)?[x,y,zone(x,y),[]]:null)\n}\nfor(let i=0;i\u003c880;i++)if(g[i])for(let j of [-41,-40,-39,-1,1,39,40,41]){\nlet p=g[i],q=g[i+j];\nif(q&&D(p[0]-q[0],p[1]-q[1])\u003c35&&ok((p[0]+q[0])/2,(p[1]+q[1])/2))p[3].push(i+j)\n}\n}\nfunction ray(x,y,u,v,h,t){\nlet e=[],l=0;\nfor(;h\u003c=2&&l\u003ct;h++){\nlet d=t-l,k=-1;\nfor(let f of m.f){\nlet i=f[0],j=i?v:u;\nif(j*f[4]\u003c=0)continue;\nlet c=(f[1]-(i?y:x))/j;\nif(c\u003c.00001||c>d)continue;\nlet p=(i?x:y)+c*(i?u:v);\nif(p>=f[2]&&p\u003c=f[3])d=c,k=i\n}\ne.push([x,y,u,v,l,l+d,h]);\nx+=u*d;y+=v*d;l+=d;\nif(k\u003c0)break;\nif(k) v=-v;else u=-u\n}\nreturn e\n}\nlet B=[];\nfor(let q of s.balls)for(let p of ray(q.x,q.y,q.vx/10,q.vy/10,q.bounces,9))if(!q.mine||p[6])B.push(p);\nlet vx=b.vx/10,vy=b.vy/10;\nm.u=.55*(m.u||0)+.45*vx;m.v=.55*(m.v||0)+.45*vy;\nlet aim=A(b.y-a.y,b.x-a.x),best=-1e6,shot,clear=false;\nfunction attack(f,k){\nlet x=b.x,y=b.y,t=r/40,u,v;\nfor(let i=0;i\u003c4;i++){\nx=b.x+k*m.u*t;y=b.y+k*m.v*t;\nif(!ok(x,y)){\nif(!ok(x,b.y))x=b.x;\nif(!ok(x,y))y=b.y\n}\nu=(f&&!f[0]?2*f[1]-x:x)-a.x;\nv=(f&&f[0]?2*f[1]-y:y)-a.y;\nt=D(u,v)/40\n}\nif(t>29||t\u003c.1)return;\nlet e=ray(a.x,a.y,u/t,v/t,0,t+.01),p=e[e.length-1],d=t-p[4];\nif(p[5]\u003ct-.01||D(p[0]+p[2]*d-x,p[1]+p[3]*d-y)>5)return;\nif(!f)clear=true;\nlet score=100-3*t-6*p[6]-Math.abs(k-(n%7==0?.15:1))*L(12,D(m.u,m.v)*t/4);\nif(score>best){\nbest=score;aim=A(v,u);shot=ray(a.x,a.y,u/t,v/t,0,9)\n}\n}\nattack(null,1);attack(null,0);attack(null,.55);\nlet fire=a.cd\u003c.001&&!a.locked;\nif(fire)for(let i=0;i\u003cm.f.length&&i\u003c100;i++){\nlet f=m.f[i];\nif(((f[0]?a.y:a.x)-f[1])*f[4]>=0)continue;\nattack(f,1);attack(f,0)\n}\nfire=fire&&!!shot;\nif(fire)for(let p of shot)if(p[6])B.push(p);\nlet g=m.g,goal=0,near=1e9;\nfor(let i=0;i\u003c880;i++)if(g[i]){\nlet p=g[i],d=(p[0]-b.x)**2+(p[1]-b.y)**2;\nif(d\u003cnear)near=d,goal=i\n}\nif(m.goal!==goal||!m.d){\nm.goal=goal;\nlet d=m.d=Array(880).fill(1e6),q=[goal],inQ=Array(880).fill(0);\nd[goal]=0;\nfor(let h=0;h\u003cq.length&&h\u003c4000;h++){\nlet i=q[h],p=g[i];inQ[i]=0;\nif(!p)continue;\nfor(let j of p[3]){\nlet k=g[j][2],v=d[i]+(Math.abs(i-j)==1||Math.abs(i-j)==40?24:34)+(k&1?120:k&2?15:k&4?8:0);\nif(v\u003cd[j]){\nd[j]=v;\nif(!inQ[j])q.push(j),inQ[j]=1\n}\n}\n}\n}\nlet X=b.x,Y=b.y,low=1e9;\nif(!clear||r>220){\nfor(let i=0;i\u003c880;i++){\nlet p=g[i];if(!p)continue;\nlet x=p[0]-a.x,y=p[1]-a.y,d=D(x,y);\nif(d>85||d\u003c12)continue;\nlet c=m.d[i]+d*.78+(p[2]&1?130:0);\nif(c>=low)continue;\nlet j=1;\nfor(;j\u003c=6;j++)if(!ok(a.x+x*j/6,a.y+y*j/6))break;\nif(j>6)low=c,X=p[0],Y=p[1]\n}\n}\nif(n%24==1){\nif(m.x!=null&&D(a.x-m.x,a.y-m.y)\u003c48)m.st=n+15;\nm.x=a.x;m.y=a.y\n}\nlet side=(F(n/31)+F(n/73))%2?1:-1,\nbase=A(Y-a.y,X-a.x),top=-1e12,dx=0,dy=0;\nfor(let i=0;i\u003c=24;i++){\nlet ang=base+i*P/12,u=i==24?0:C(ang),v=i==24?0:S(ang),x=a.x,y=a.y,\nscore=0,last=r,old=D(X-x,Y-y),hit=0;\nfor(let j=0;j\u003c7;j++){\nlet k=zone(x,y),speed=k&2?9:15,\nxx=x+speed*u,yy=y+speed*v;\nif(!ok(xx,y))xx=x;\nif(!ok(xx,yy))yy=y;\nlet dist=D(xx-b.x,yy-b.y);\nif(dist\u003c32)xx=x,yy=y,dist=last;\nlet mx=xx-x,my=yy-y,h=1-j*.105;\nfor(let p of B){\nlet l=G(j,p[4]),e=L(j+1,p[5]);\nif(l>=e)continue;\nlet rx=x-p[0]-p[2]*(j-p[4]),ry=y-p[1]-p[3]*(j-p[4]),du=mx-p[2],dv=my-p[3],\nt=G(l-j,L(e-j,-(rx*du+ry*dv)/(du*du+dv*dv+.001))),\nd=D(rx+du*t,ry+dv*t);\nif(d\u003c20.6)score-=h*h*2200,hit++;\nelse if(d\u003c39)score-=h*(39-d)*(j\u003c2?3:1)\n}\nk=zone(xx,yy);\nif(k&1)score-=h*105;\nif(k&4)score-=h*(a.cd\u003c.3?27:9);\nif(k&2)score-=h*6;\nlet nd=D(X-xx,Y-yy),cross=((b.x-x)*my-(b.y-y)*mx)/G(1,last);\nscore+=h*((old-nd)*(clear&&r\u003c155?.35:1.5)+side*cross*.34);\nif(clear){\nlet danger=b.cd\u003c=j*.1+.12&&!b.locked;\nif(danger)score+=h*(Math.abs(cross)*.85-G(0,105-dist)*.23);\nif(!danger||b.hp\u003c=20&&fire)score+=h*(last-dist)*1.15;\nif(dist\u003c55&&danger&&a.hp\u003c=b.hp)score-=h*35\n}\nif(m.st>n)score+=h*side*(my*C(base)-mx*S(base))*1.6;\nif(!mx&&!my)score-=h*8;\nx=xx;y=yy;old=nd;last=dist\n}\nscore+=3*(u*(m.dx||0)+v*(m.dy||0));\nif(score>top)top=score,dx=u,dy=v\n}\nm.dx=dx;m.dy=dy;\nreturn {dx,dy,angle:aim,fire}\n}","example":"// 入门示例：只控制动作。s 是本回合快照，m 是本局自己的记忆。\nfunction decide(s, m) {\n  const { me, items } = s;\n  if (s.foe) m.last = s.foe;\n  const foe = s.foe || m.last || { x: 480, y: 270 };\n  const d = (o) => Math.hypot(o.x - me.x, o.y - me.y);\n  let goal =\n    items.filter((o) => d(o) \u003c 260).sort((a, b) => d(a) - d(b))[0] || foe;\n  let aim = Math.atan2(foe.y - me.y, foe.x - me.x);\n  let heading = Math.atan2(goal.y - me.y, goal.x - me.x);\n  if (goal === foe && d(foe) \u003c 180) heading += Math.PI / 2;\n  if (Math.hypot(me.vx, me.vy) \u003c 10) m.turn = s.t + 0.55;\n  if (s.t \u003c m.turn) heading += 1.25;\n  return {\n    dx: Math.cos(heading),\n    dy: Math.sin(heading),\n    angle: aim,\n    fire: !!s.foe && !me.locked && me.cd \u003c= 0,\n  };\n}\n"};
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1" /><title>坦克大战</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #0d1114;
+      --deck: #1b2126;
+      --edge: #343c43;
+      --faint: #a8b1b7;
+      --white: #f4f6f7;
+      --gold: #ffcf4a;
+      --ink: #19160c;
+      --gap: clamp(8px, 1.5vw, 20px);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body {
+      margin: 0;
+      background: var(--base);
+      color: var(--white);
+      font:
+        15px/1.4 "Segoe UI",
+        "PingFang SC",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      min-height: 100dvh;
+      display: grid;
+      align-items: center;
+    }
+    main {
+      width: min(calc(100vw - 2 * var(--gap)), max(310px, calc((100dvh - 212px) * 16 / 9)), 1680px);
+      margin: auto;
+      padding: 12px 0;
+    }
+    header,
+    footer,
+    .group,
+    button,
+    .speed,
+    .hud,
+    .label,
+    .seatHead,
+    .options,
+    .modalHead,
+    .modalFoot,
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header,
+    .modalHead,
+    .seatHead,
+    footer,
+    .hud {
+      justify-content: space-between;
+    }
+    header {
+      height: 48px;
+      margin-bottom: 6px;
+    }
+    h1,
+    h2 {
+      margin: 0;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    h1 {
+      font-size: 23px;
+      transform: skew(-6deg);
+    }
+    h1 canvas {
+      width: 44px;
+      height: 44px;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    button,
+    .speed {
+      height: 42px;
+      padding: 0 15px;
+      border: 1px solid var(--edge);
+      border-radius: 9px;
+      justify-content: center;
+      background: var(--deck);
+      transition:
+        background 0.16s,
+        transform 0.16s;
+    }
+    button:not(:disabled):hover,
+    .speed:hover {
+      background: #313b42;
+    }
+    button:not(:disabled):active {
+      transform: scale(0.97);
+    }
+    :focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.42;
+    }
+    .square {
+      width: 42px;
+      padding: 0;
+      background: none;
+      border-color: transparent;
+    }
+    .primary {
+      background: var(--gold);
+      color: var(--ink);
+      border: 0;
+      font-size: 16px;
+      font-weight: 800;
+      min-width: 158px;
+      box-shadow: inset 0 -3px #0002;
+    }
+    .primary:not(:disabled):hover {
+      background: #ffe185;
+    }
+    #stage {
+      position: relative;
+      isolation: isolate;
+    }
+    #field {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+      border-radius: 10px;
+      background: #1d252d;
+      outline: 1px solid #465058;
+    }
+    #banner {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse, #080d12ed, #080d1288 62%, #080d1233);
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 10px;
+      text-align: center;
+      border-radius: 10px;
+      padding: 5%;
+    }
+    #banner svg {
+      color: var(--gold);
+      width: clamp(32px, 5vw, 72px);
+      height: auto;
+    }
+    #headline {
+      font-size: clamp(23px, 5vw, 72px);
+      font-weight: 900;
+      text-shadow: 0 4px 18px #000;
+      overflow-wrap: anywhere;
+      line-height: 1.18;
+      max-width: 18em;
+      animation: stamp 0.28s ease-out;
+    }
+    #banner.small #headline {
+      font-size: clamp(18px, 3vw, 36px);
+    }
+    #banner.small svg {
+      display: none;
+    }
+    #banner.small {
+      background: #0a0f1588;
+    }
+    #stage {
+      container-type: inline-size;
+    }
+    #banner.long #headline {
+      font-size: clamp(14px, 4.7cqw, 48px);
+      max-width: 100%;
+      text-wrap: balance;
+    }
+    #banner.error #headline {
+      font-size: clamp(12px, 3.3cqw, 18px);
+      max-width: 100%;
+      max-height: 41cqw;
+      overflow: auto;
+    }
+    #banner.error svg {
+      display: none;
+    }
+    #banner.long {
+      padding: 3%;
+      gap: 4px;
+    }
+    #banner.long svg {
+      width: 8cqw;
+    }
+    @keyframes stamp {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(1.08);
+      }
+    }
+    .hud {
+      height: 42px;
+      position: relative;
+    }
+    .label {
+      min-width: 0;
+      max-width: 40%;
+      font-weight: 700;
+      gap: 10px;
+    }
+    .label.right {
+      flex-direction: row-reverse;
+    }
+    .label span {
+      min-width: 0;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .label b {
+      font-size: 20px;
+      color: var(--team);
+      line-height: 1;
+    }
+    .label i {
+      display: block;
+      width: 21px;
+      height: 11px;
+      transform: skew(-20deg);
+      background: repeating-linear-gradient(90deg, var(--team) 0 5px, transparent 5px 8px);
+      flex: none;
+      margin: 0 2px;
+    }
+    .label.out span {
+      color: #859098;
+      text-decoration: line-through;
+    }
+    .label.out i {
+      opacity: 0.45;
+    }
+    #round {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-weight: 700;
+      color: var(--faint);
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    footer {
+      margin-top: 6px;
+      gap: 12px;
+    }
+    .group {
+      gap: 3px;
+      background: #161b20;
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .group button {
+      height: 38px;
+      background: none;
+      border: none;
+      color: var(--faint);
+    }
+    button[aria-pressed="true"],
+    .options button[aria-pressed="true"] {
+      background: #364049;
+      color: var(--white);
+    }
+    .speed {
+      position: relative;
+      gap: 2px;
+      padding: 0 10px;
+      color: var(--faint);
+    }
+    select {
+      border: 0;
+      outline-offset: 4px;
+      background: transparent;
+      color: var(--white);
+      height: 100%;
+      padding: 0 4px;
+    }
+    option {
+      background: var(--deck);
+    }
+    #live {
+      margin: auto;
+      color: var(--faint);
+      font-size: 14px;
+    }
+    body.running #edit,
+    body.running #start,
+    body.running #counts {
+      display: none;
+    }
+    body.running footer {
+      justify-content: center;
+    }
+    dialog {
+      padding: clamp(12px, 2.4vw, 26px);
+      width: min(760px, 96vw);
+      max-width: 96vw;
+      max-height: 96dvh;
+      color: var(--white);
+      background: #161c21;
+      border: 1px solid var(--edge);
+      border-radius: 18px;
+      box-shadow: 0 18px 100px #0008;
+    }
+    dialog::backdrop {
+      background: #07090bc7;
+      backdrop-filter: blur(5px);
+    }
+    .modalHead {
+      margin-bottom: 14px;
+    }
+    .modalFoot {
+      justify-content: flex-end;
+      margin-top: 18px;
+      gap: 16px;
+    }
+    .modalFoot span {
+      color: var(--faint);
+      font-size: 13px;
+      margin-right: auto;
+    }
+    #seats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .seat {
+      min-width: 0;
+      background: #20272d;
+      border: 1px solid #354049;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .seat[data-state="ready"] {
+      background: color-mix(in srgb, var(--team) 5%, #1c2328);
+      border-color: color-mix(in srgb, var(--team) 35%, #283239);
+    }
+    .seatHead {
+      gap: 6px;
+    }
+    .seat canvas {
+      width: 40px;
+      height: 40px;
+    }
+    .seat input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      padding: 8px 6px;
+      background: #10161bc4;
+      border-radius: 6px;
+      border: 1px solid var(--edge);
+      font-weight: 650;
+    }
+    .seat input::placeholder {
+      color: #aeb7bf;
+    }
+    .seat .square {
+      color: var(--faint);
+      flex: none;
+      width: 32px;
+    }
+    .options {
+      gap: 6px;
+      margin: 12px 0 10px;
+    }
+    .options button {
+      flex: 1;
+      padding: 0 4px;
+      font-size: 14px;
+      background: #151c21;
+    }
+    .options button:last-child {
+      flex: 1.4;
+    }
+    .options button[aria-pressed="true"] {
+      color: var(--team);
+      border-color: var(--team);
+      background: #131a1f;
+    }
+    .msg {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 21px;
+      color: var(--faint);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .msg svg {
+      flex: none;
+      width: 16px;
+    }
+    .seat[data-state="ready"] .msg {
+      color: var(--team);
+    }
+    .seat[data-state="error"] .msg {
+      color: #ff9581;
+    }
+    @media (max-width: 640px) {
+      h1 {
+        font-size: 19px;
+      }
+      header {
+        margin-bottom: 0;
+      }
+      .hud {
+        height: 34px;
+      }
+      .label {
+        gap: 5px;
+        font-size: 13px;
+      }
+      .label b {
+        font-size: 16px;
+      }
+      .label i {
+        width: 13px;
+        height: 9px;
+      }
+      #round {
+        font-size: 12px;
+      }
+      .group button {
+        padding: 0 8px;
+        font-size: 13px;
+      }
+      .primary {
+        min-width: 0;
+        flex: 1;
+        font-size: 14px;
+        padding: 0 10px;
+      }
+      .speed {
+        padding: 0 6px;
+      }
+      .speed svg {
+        display: none;
+      }
+      footer {
+        gap: 6px;
+      }
+      #edit {
+        padding: 0 10px;
+        font-size: 14px;
+      }
+      #seats {
+        gap: 8px;
+      }
+      .seat {
+        padding: 8px;
+      }
+      .seat canvas {
+        width: 25px;
+        height: 25px;
+      }
+      .seatHead {
+        gap: 3px;
+      }
+      .seat .square {
+        width: 22px;
+      }
+      .seat input[type="text"] {
+        font-size: 13px;
+      }
+      .options {
+        flex-wrap: wrap;
+        margin: 6px 0;
+      }
+      .options button:last-child {
+        flex-basis: 100%;
+      }
+      .modalFoot {
+        margin-top: 10px;
+      }
+      .modalFoot span {
+        font-size: 12px;
+      }
+      .msg {
+        font-size: 12px;
+      }
+      .modalHead {
+        margin-bottom: 6px;
+      }
+      .primary svg {
+        display: none;
+      }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      main {
+        width: min(98vw, calc((100dvh - 96px) * 16 / 9));
+        padding: 0;
+      }
+      header {
+        position: absolute;
+        top: 8px;
+        height: auto;
+        left: 0;
+        right: 4px;
+        align-items: flex-start;
+        pointer-events: none;
+      }
+      header h1 {
+        display: none;
+      }
+      header .actions {
+        margin-left: auto;
+        pointer-events: auto;
+        flex-direction: column;
+      }
+      #edit {
+        font-size: 0;
+        width: 42px;
+        padding: 0;
+        gap: 0;
+      }
+      main {
+        max-width: calc(100vw - 100px);
+      }
+      .hud {
+        height: 24px;
+      }
+      footer {
+        margin-top: 2px;
+      }
+      .group button {
+        padding: 0 6px;
+      }
+      .primary {
+        min-width: 0;
+        padding: 0 9px;
+      }
+      .speed svg {
+        display: none;
+      }
+    }
+    @media (max-width: 355px), (max-height: 340px) {
+      .group button {
+        padding: 0 5px;
+        font-size: 12px;
+      }
+      .primary {
+        padding: 0 5px;
+        font-size: 13px;
+      }
+      .speed {
+        padding: 0 2px;
+      }
+      footer {
+        gap: 3px;
+      }
+      footer .primary svg {
+        display: none;
+      }
+      .options button {
+        font-size: 12px;
+      }
+      .seat {
+        padding: 6px;
+      }
+      .seat canvas {
+        width: 20px;
+        height: 20px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+  <body>
+    <main>
+      <header>
+        <h1><canvas id="mark" width="100" height="100" aria-hidden="true"></canvas>坦克大战</h1>
+        <div class="actions" style="display: flex; gap: 6px">
+          <button id="sound" class="square" aria-label="静音"></button
+          ><button id="edit" aria-label="导入选手">导入选手</button>
+        </div>
+      </header>
+      <div class="hud" id="north"><span id="round"></span></div>
+      <div id="stage">
+        <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地"></canvas>
+        <div id="banner" role="status" hidden><div id="headline"></div></div>
+      </div>
+      <div class="hud" id="south"></div>
+      <footer>
+        <div class="group" id="counts" role="group" aria-label="比赛局数">
+          <button data-count="11" aria-pressed="true">11 局</button
+          ><button data-count="21" aria-pressed="false">21 局</button
+          ><button data-count="31" aria-pressed="false">31 局</button>
+        </div>
+        <label class="speed"
+          ><select id="speed" aria-label="比赛速度">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="8">8×</option>
+          </select></label
+        ><button id="start" class="primary">开始比赛</button>
+      </footer>
+    </main>
+    <dialog id="editor" aria-labelledby="rosterTitle">
+      <div class="modalHead">
+        <h2 id="rosterTitle">导入选手</h2>
+        <button class="square" id="close" aria-label="取消"></button>
+      </div>
+      <div id="seats"></div>
+      <div class="modalFoot">
+        <span id="ready" aria-live="polite"></span
+        ><button id="apply" class="primary" disabled>完成导入</button>
+      </div>
+    </dialog>
+    <script>
+      const sources={"neon":"function decide(s,m){\n// Compatibility for original contestants: keep moving without tracking an invisible foe.\nif (!s.foe) return {dx:s.me.vx/150,dy:s.me.vy/150,angle:s.me.angle,fire:false};\nconst W=s.W||960,H=s.H||540,me=s.me,foe=s.foe,walls=s.walls||[],zones=s.zones||[],balls=s.balls||[];\nconst R=16,BR=4,BS=400,TS=150,DT=0.1,PI=Math.PI,TAU=PI*2;\nconst abs=Math.abs,min=Math.min,max=Math.max,hypot=Math.hypot,cos=Math.cos,sin=Math.sin,atan2=Math.atan2,sqrt=Math.sqrt,floor=Math.floor;\nconst clamp=(v,a,b)=>v\u003ca?a:v>b?b:v;\nconst inZone=(x,y,t)=>{for(let i=0;i\u003czones.length;i++){const z=zones[i];if(z.type===t&&x>=z.x&&x\u003c=z.x+z.w&&y>=z.y&&y\u003c=z.y+z.h)return 1;}return 0;};\nconst zPen=(x,y,cd,dan)=>{let p=0;for(let i=0;i\u003czones.length;i++){const z=zones[i];if(x>=z.x&&x\u003c=z.x+z.w&&y>=z.y&&y\u003c=z.y+z.h){const ex=min(x-z.x,z.x+z.w-x,y-z.y,z.y+z.h-y);if(z.type==='lava')p-=2200+ex*22;else if(z.type==='storm')p-=(cd\u003c0.35?420:140)+ex*4;else if(z.type==='ice')p-=(dan?540:160)+ex*2;}}return p;};\nconst clearPt=(x,y,r)=>{if(x\u003cr||x>W-r||y\u003cr||y>H-r)return 0;for(let i=0;i\u003cwalls.length;i++){const w=walls[i],qx=clamp(x,w.x,w.x+w.w),qy=clamp(y,w.y,w.y+w.h);if((x-qx)*(x-qx)+(y-qy)*(y-qy)\u003cr*r)return 0;}return 1;};\nconst pushWalls=(x,y,r)=>{for(let k=0;k\u003c2;k++){x=clamp(x,r,W-r);y=clamp(y,r,H-r);for(let i=0;i\u003cwalls.length;i++){const w=walls[i],cx=clamp(x,w.x,w.x+w.w),cy=clamp(y,w.y,w.y+w.h),rx=x-cx,ry=y-cy,d2=rx*rx+ry*ry;if(d2\u003cr*r){if(d2>1e-6){const d=sqrt(d2);x=cx+rx*r/d;y=cy+ry*r/d;}else{const dl=x-w.x,dr=w.x+w.w-x,dt=y-w.y,db=w.y+w.h-y,mn=min(dl,dr,dt,db);if(mn===dl)x=w.x-r;else if(mn===dr)x=w.x+w.w+r;else if(mn===dt)y=w.y-r;else y=w.y+w.h+r;}}}}return [x,y];};\nconst stepTank=(x,y,vx,vy,dt,ox,oy)=>{let p=pushWalls(x+vx*dt,y+vy*dt,R),nx=p[0],ny=p[1];if(ox!==undefined){const rx=nx-ox,ry=ny-oy,d2=rx*rx+ry*ry;if(d2\u003c1024&&d2>1e-6){const d=sqrt(d2);p=pushWalls(ox+rx*32/d,oy+ry*32/d,R);nx=p[0];ny=p[1];}}return [nx,ny];};\nconst hasLOS=(x1,y1,x2,y2)=>{const dx=x2-x1,dy=y2-y1;for(let i=0;i\u003cwalls.length;i++){const w=walls[i],x0=w.x-BR,x1w=w.x+w.w+BR,y0=w.y-BR,y1w=w.y+w.h+BR;let tx0,tx1,ty0,ty1;if(abs(dx)\u003c1e-6){if(x1\u003c=x0||x1>=x1w)continue;tx0=-1e9;tx1=1e9;}else{const iv=1/dx,a=(x0-x1)*iv,c=(x1w-x1)*iv;tx0=a\u003cc?a:c;tx1=a\u003cc?c:a;}if(abs(dy)\u003c1e-6){if(y1\u003c=y0||y1>=y1w)continue;ty0=-1e9;ty1=1e9;}else{const iv=1/dy,a=(y0-y1)*iv,c=(y1w-y1)*iv;ty0=a\u003cc?a:c;ty1=a\u003cc?c:a;}const te=tx0>ty0?tx0:ty0,tl=tx1\u003cty1?tx1:ty1;if(tl>=te&&te>0&&te\u003c1)return 0;}return 1;};\nconst traceBall=(x,y,vx,vy,b0,maxT)=>{const segs=[];let t=0,b=b0;for(let it=0;it\u003c3-b0;it++){let bt=maxT-t,ax=0;if(vx>1e-6){const tt=(W-BR-x)/vx;if(tt>=0&&tt\u003cbt){bt=tt;ax=1;}}else if(vx\u003c-1e-6){const tt=(BR-x)/vx;if(tt>=0&&tt\u003cbt){bt=tt;ax=1;}}if(vy>1e-6){const tt=(H-BR-y)/vy;if(tt>=0&&tt\u003c=bt+1e-5){if(abs(tt-bt)\u003c1e-5)ax|=2;else{bt=tt;ax=2;}}}else if(vy\u003c-1e-6){const tt=(BR-y)/vy;if(tt>=0&&tt\u003c=bt+1e-5){if(abs(tt-bt)\u003c1e-5)ax|=2;else{bt=tt;ax=2;}}}for(let i=0;i\u003cwalls.length;i++){const w=walls[i],x0=w.x-BR,x1=w.x+w.w+BR,y0=w.y-BR,y1=w.y+w.h+BR;let tx0,tx1,ty0,ty1;if(abs(vx)\u003c1e-6){if(x\u003c=x0||x>=x1)continue;tx0=-1e9;tx1=1e9;}else{const iv=1/vx,a=(x0-x)*iv,c=(x1-x)*iv;tx0=a\u003cc?a:c;tx1=a\u003cc?c:a;}if(abs(vy)\u003c1e-6){if(y\u003c=y0||y>=y1)continue;ty0=-1e9;ty1=1e9;}else{const iv=1/vy,a=(y0-y)*iv,c=(y1-y)*iv;ty0=a\u003cc?a:c;ty1=a\u003cc?c:a;}const te=tx0>ty0?tx0:ty0,tl=tx1\u003cty1?tx1:ty1;if(tl>=te&&te>1e-4&&te\u003c=bt+1e-5){const nax=abs(tx0-ty0)\u003c1e-5?3:(tx0>ty0?1:2);if(abs(te-bt)\u003c1e-5)ax|=nax;else{bt=te;ax=nax;}}}segs.push([x,y,vx,vy,t,t+bt,b]);if(!ax||b>=2||t+bt>=maxT-1e-4)break;x+=vx*bt;y+=vy*bt;t+=bt;b++;if(ax&1)vx=-vx;if(ax&2)vy=-vy;x+=vx*1e-4;y+=vy*1e-4;}return segs;};\nconst segDist=(seg,tx,ty,tvx,tvy,a0,a1)=>{const u0=max(a0,seg[4]),u1=min(a1,seg[5]);if(u1\u003cu0)return [1e9,0];const dtb=u0-seg[4],dtt=u0-a0,rx=seg[0]+seg[2]*dtb-(tx+tvx*dtt),ry=seg[1]+seg[3]*dtb-(ty+tvy*dtt),rvx=seg[2]-tvx,rvy=seg[3]-tvy,rv2=rvx*rvx+rvy*rvy,dur=u1-u0,tau=rv2>1e-6?clamp(-(rx*rvx+ry*rvy)/rv2,0,dur):0;return [hypot(rx+rvx*tau,ry+rvy*tau),u0+tau];};\nconst CS=30,GW=Math.ceil(W/CS),GH=Math.ceil(H/CS),GN=GW*GH,dIdx=[1,-1,GW,-GW];\nif(!m.init){\nm.init=1;m.side=me.x!==foe.x?(me.x\u003cfoe.x?1:-1):(me.y\u003cfoe.y?1:-1);m.lastHp=me.hp+foe.hp;m.stale=0;m.tick=0;m.iceS=0.55;m.foeCell=-1;m.ldx=0;m.ldy=0;\nconst px=new Float32Array(GN),py=new Float32Array(GN),ok=new Uint8Array(GN),zc=new Uint8Array(GN),adj=new Uint8Array(GN);\nfor(let gy=0;gy\u003cGH;gy++)for(let gx=0;gx\u003cGW;gx++){const i=gy*GW+gx,cx=gx*CS+CS*0.5,cy=gy*CS+CS*0.5,p=pushWalls(cx,cy,R);px[i]=p[0];py[i]=p[1];ok[i]=(abs(p[0]-cx)\u003cCS*0.6&&abs(p[1]-cy)\u003cCS*0.6&&clearPt(p[0],p[1],R-0.4))?1:0;zc[i]=inZone(p[0],p[1],'lava')?28:inZone(p[0],p[1],'storm')?4:inZone(p[0],p[1],'ice')?2:1;}\nfor(let gy=0;gy\u003cGH;gy++)for(let gx=0;gx\u003cGW;gx++){const i=gy*GW+gx;if(!ok[i])continue;if(gx+1\u003cGW&&ok[i+1]&&clearPt((px[i]+px[i+1])*0.5,(py[i]+py[i+1])*0.5,R-1)){adj[i]|=1;adj[i+1]|=2;}if(gy+1\u003cGH&&ok[i+GW]&&clearPt((px[i]+px[i+GW])*0.5,(py[i]+py[i+GW])*0.5,R-1)){adj[i]|=4;adj[i+GW]|=8;}}\nm.px=px;m.py=py;m.ok=ok;m.zc=zc;m.adj=adj;m.dist=new Int32Array(GN);\n}\nm.tick++;const hpSum=me.hp+foe.hp;if(hpSum\u003cm.lastHp){m.lastHp=hpSum;m.stale=0;}else m.stale++;\nif(m.prevIce&&m.prevCmd>0.9&&m.prevFree){const sp=hypot(me.x-m.prevX,me.y-m.prevY)/(DT*TS);if(sp>0.15&&sp\u003c0.98)m.iceS=m.iceS*0.6+sp*0.4;}\nconst purPt=m.stale>25?stepTank(foe.x,foe.y,foe.vx,foe.vy,0.4):[foe.x,foe.y];\nconst fgx=clamp(floor(purPt[0]/CS),0,GW-1),fgy=clamp(floor(purPt[1]/CS),0,GH-1);\nlet fCell=fgy*GW+fgx;\nif(!m.ok[fCell]){let bd=1e9;for(let dy=-2;dy\u003c=2;dy++)for(let dx=-2;dx\u003c=2;dx++){const nx=fgx+dx,ny=fgy+dy;if(nx>=0&&nx\u003cGW&&ny>=0&&ny\u003cGH){const u=ny*GW+nx;if(m.ok[u]){const d=hypot(purPt[0]-m.px[u],purPt[1]-m.py[u]);if(d\u003cbd){bd=d;fCell=u;}}}}}\nif(fCell!==m.foeCell){\nm.foeCell=fCell;const dist=m.dist;dist.fill(1e9);\nif(m.ok[fCell]){\ndist[fCell]=0;const hp=[fCell];\nwhile(hp.length){\nconst top=hp[0],last=hp.pop();\nif(hp.length){let p=0,n=hp.length;hp[0]=last;for(;;){let l=p*2+1,r=l+1,c=p;if(l\u003cn&&hp[l]\u003chp[c])c=l;if(r\u003cn&&hp[r]\u003chp[c])c=r;if(c===p)break;const tmp=hp[p];hp[p]=hp[c];hp[c]=tmp;p=c;}}\nconst u=top&1023,d=top>>>10;if(d>dist[u])continue;const a=m.adj[u];\nfor(let k=0;k\u003c4;k++)if(a&(1\u003c\u003ck)){const v=u+dIdx[k],nd=d+m.zc[v];if(nd\u003cdist[v]){dist[v]=nd;const val=(nd\u003c\u003c10)|v;let p=hp.length;hp.push(val);while(p>0){const pr=(p-1)>>1;if(hp[pr]\u003c=val)break;hp[p]=hp[pr];p=pr;}hp[p]=val;}}\n}}}\nconst navDist=(x,y)=>{const gx=clamp(floor(x/CS),0,GW-1),gy=clamp(floor(y/CS),0,GH-1),c=gy*GW+gx;let best=1e9;if(m.ok[c]&&m.dist[c]\u003c1e8){best=m.dist[c]*CS+hypot(x-m.px[c],y-m.py[c]);const a=m.adj[c];for(let k=0;k\u003c4;k++)if(a&(1\u003c\u003ck)){const u=c+dIdx[k];if(m.dist[u]\u003c1e8){const d=m.dist[u]*CS+hypot(x-m.px[u],y-m.py[u]);if(d\u003cbest)best=d;}}}else{for(let dy=-1;dy\u003c=1;dy++){const ny=gy+dy;if(ny\u003c0||ny>=GH)continue;for(let dx=-1;dx\u003c=1;dx++){const nx=gx+dx;if(nx\u003c0||nx>=GW)continue;const u=ny*GW+nx;if(m.ok[u]&&m.dist[u]\u003c1e8){const d=m.dist[u]*CS+hypot(x-m.px[u],y-m.py[u]);if(d\u003cbest)best=d;}}}}return best\u003c1e8?best:hypot(x-foe.x,y-foe.y);};\nconst haz=[],vHaz=[];\nlet nearSeg=null,nearT=1e9;\nfor(let i=0;i\u003cballs.length;i++){const b=balls[i],segs=traceBall(b.x,b.y,b.vx,b.vy,b.bounces,1.4);for(let j=0;j\u003csegs.length;j++){const sg=segs[j];if(!b.mine||sg[6]>0){haz.push(sg);const sd=segDist(sg,me.x,me.y,0,0,sg[4],sg[5]);if(sd[0]\u003c80&&sd[1]\u003cnearT){nearT=sd[1];nearSeg=sg;}}}}\nconst dNow=hypot(me.x-foe.x,me.y-foe.y),losNow=hasLOS(me.x,me.y,foe.x,foe.y);\nif(!foe.locked&&foe.cd\u003c=0.16&&dNow>1&&dNow\u003c540&&losNow){\nconst t0=max(0,foe.cd),a0=atan2(me.y-foe.y,me.x-foe.x);\nvHaz.push([foe.x,foe.y,cos(a0)*BS,sin(a0)*BS,t0,t0+1.1,0]);\nif(hypot(me.vx,me.vy)>20){const lt=dNow/BS,a1=atan2(me.y+me.vy*lt-foe.y,me.x+me.vx*lt-foe.x);vHaz.push([foe.x,foe.y,cos(a1)*BS,sin(a1)*BS,t0,t0+1.1,0]);}\n}\nconst myIce=inZone(me.x,me.y,'ice'),mySpd=myIce?TS*m.iceS:TS;\nconst cands=[[0,0]];\nfor(let k=0;k\u003c16;k++){const a=k*TAU/16;cands.push([cos(a),sin(a)]);}\nfor(let k=0;k\u003c4;k++){const a=k*PI*0.5;cands.push([cos(a)*0.5,sin(a)*0.5]);}\nif(nearSeg){const sl=hypot(nearSeg[2],nearSeg[3])||1,nx=-nearSeg[3]/sl,ny=nearSeg[2]/sl;cands.push([nx,ny],[-nx,-ny]);}\nconst strafeDir=((floor(s.t/2.6)+(m.side>0?0:1)+floor(m.stale/25))&1)?1:-1;\nconst stx=-(foe.y-me.y)/(dNow||1)*strafeDir,sty=(foe.x-me.x)/(dNow||1)*strafeDir;\nconst idealD=max(105,205+(me.hp>foe.hp?-35:me.hp\u003cfoe.hp?35:0)-(foe.locked?45:0)-m.stale*1.3);\nconst cautious=me.hp\u003c=20&&foe.hp\u003c=20?1.35:1;\nlet bestSc=-1e12,bestDx=0,bestDy=0,bestP1=[me.x,me.y],bestP2=[me.x,me.y];\nfor(let ci=0;ci\u003ccands.length;ci++){\nconst dx=cands[ci][0],dy=cands[ci][1];\nconst p1=stepTank(me.x,me.y,dx*mySpd,dy*mySpd,DT,foe.x,foe.y);\nconst v1x=(p1[0]-me.x)/DT,v1y=(p1[1]-me.y)/DT;\nconst p2=stepTank(p1[0],p1[1],dx*mySpd,dy*mySpd,DT,foe.x+foe.vx*DT,foe.y+foe.vy*DT);\nconst v2x=(p2[0]-p1[0])/DT,v2y=(p2[1]-p1[1])/DT;\nlet sc=0;\nfor(let i=0;i\u003chaz.length;i++){\nconst sg=haz[i];\nconst r1=segDist(sg,me.x,me.y,v1x,v1y,0,DT);\nif(r1[0]\u003c21.5)sc-=(600000-r1[1]*50000)*cautious;\nelse if(r1[0]\u003c32)sc-=(32-r1[0])*(32-r1[0])*18*cautious;\nconst r2=segDist(sg,p1[0],p1[1],v2x,v2y,DT,2*DT);\nif(r2[0]\u003c21.5)sc-=(90000-r2[1]*5000)*cautious;\nelse if(r2[0]\u003c34)sc-=(34-r2[0])*(34-r2[0])*8*cautious;\nconst r3=segDist(sg,p2[0],p2[1],0,0,2*DT,1.3);\nconst sf=24+(r3[1]-0.2)*mySpd*0.45;\nif(r3[0]\u003csf)sc-=(sf-r3[0])*(sf-r3[0])*1.4/(r3[1]+0.15)*cautious;\nif(r3[0]\u003c23&&r3[1]\u003c0.65)sc-=4200/(r3[1]+0.1)*cautious;\n}\nfor(let i=0;i\u003cvHaz.length;i++){const rv=segDist(vHaz[i],p2[0],p2[1],0,0,0,1.1);if(rv[0]\u003c29)sc-=(29-rv[0])*(29-rv[0])*0.75;}\nsc+=zPen(p1[0],p1[1],me.cd,haz.length>0)+0.35*zPen(p2[0],p2[1],me.cd,haz.length>0);\nconst clr=min(p1[0]-R,W-R-p1[0],p1[1]-R,H-R-p1[1]);\nif(clr\u003c24)sc-=(24-clr)*2.5;\nif(hypot(dx,dy)>0.5&&hypot(p2[0]-p1[0],p2[1]-p1[1])\u003cmySpd*DT*0.4)sc-=25;\nconst d1f=hypot(p1[0]-foe.x,p1[1]-foe.y),los1=hasLOS(p1[0],p1[1],foe.x,foe.y);\nif(!los1){\nsc-=navDist(p1[0],p1[1])*1.65;\nif(me.cd\u003c=0.25&&hasLOS(p2[0],p2[1],foe.x,foe.y))sc+=38;\nelse if(me.cd>0.3&&!foe.locked&&foe.cd\u003c=0.2&&me.hp\u003c=foe.hp)sc+=32;\n}else{\nsc-=abs(d1f-idealD)*0.75;\nsc+=((p1[0]-me.x)*stx+(p1[1]-me.y)*sty)*2.6;\nif(d1f\u003c92&&!(foe.hp\u003c=20&&me.hp>=40))sc-=(92-d1f)*2.6;\nif(me.cd\u003c=0.22)sc+=42;\n}\nsc+=3*(dx*m.ldx+dy*m.ldy);\nif(sc>bestSc){bestSc=sc;bestDx=dx;bestDy=dy;bestP1=p1;bestP2=p2;}\n}\nconst ml=hypot(bestDx,bestDy);if(ml>1){bestDx/=ml;bestDy/=ml;}\nconst bvx=(bestP1[0]-me.x)/DT,bvy=(bestP1[1]-me.y)/DT,bv2x=(bestP2[0]-bestP1[0])/DT,bv2y=(bestP2[1]-bestP1[1])/DT;\nconst predFoe=t=>{const et=min(t,0.55)+max(0,t-0.55)*0.18;return stepTank(foe.x,foe.y,foe.vx,foe.vy,et);};\nconst foeIce=inZone(foe.x,foe.y,'ice');\nlet bestAng=atan2(foe.y-me.y,foe.x-me.x),fire=false;\nif(!me.locked&&me.cd\u003c=0.001){\nlet sBest=-1e9,missBest=1e9,missAng=bestAng;\nconst testShot=ang=>{\nconst segs=traceBall(me.x,me.y,cos(ang)*BS,sin(ang)*BS,0,2.7);\nlet sc=-1e9,mm=1e9;\nfor(let i=0;i\u003csegs.length;i++){\nconst sg=segs[i];\nconst r0=segDist(sg,foe.x,foe.y,0,0,sg[4],sg[5]);\nconst pf=predFoe(r0[1]),evx=(pf[0]-foe.x)/(r0[1]||1),evy=(pf[1]-foe.y)/(r0[1]||1);\nconst r1=segDist(sg,foe.x,foe.y,evx,evy,sg[4],sg[5]);\nif(sg[6]>0){\nconst s1=segDist(sg,me.x,me.y,bvx,bvy,0,DT),s2=segDist(sg,bestP1[0],bestP1[1],bv2x,bv2y,DT,0.75),s3=segDist(sg,bestP2[0],bestP2[1],0,0,0.2,1.2);\nconst hitSelf=(s1[0]\u003c24)||(s2[0]\u003c25&&s2[1]\u003cr1[1])||(s3[0]\u003c23&&s3[1]\u003cr1[1]);\nif(hitSelf)return;\n}\nif(r1[0]\u003c19.5){\nconst v=1000-r1[1]*240-sg[6]*85-r1[0]*10+(r0[0]\u003c24?85:0)+(foeIce?85:0);\nif(v>sc)sc=v;\nif(r1[0]\u003cmm)mm=r1[0];\nbreak;\n}\nif(r1[0]\u003cmm)mm=r1[0];\nif(r1[0]\u003c32&&r1[1]\u003c1.05){const v=270-r1[0]*6.5-r1[1]*75-sg[6]*50;if(v>sc)sc=v;}\n}\nif(sc>sBest){sBest=sc;bestAng=ang;}\nif(mm\u003cmissBest){missBest=mm;missAng=ang;}\n};\ntestShot(bestAng);\nlet lt=dNow/BS;for(let k=0;k\u003c2;k++){const pf=predFoe(lt);lt=hypot(pf[0]-me.x,pf[1]-me.y)/BS;}\nconst pfL=predFoe(lt),aLead=atan2(pfL[1]-me.y,pfL[0]-me.x);\ntestShot(aLead);testShot(aLead+0.04);testShot(aLead-0.04);\nconst fl=stepTank(foe.x,foe.y,foe.vx,foe.vy,min(lt,0.9));testShot(atan2(fl[1]-me.y,fl[0]-me.x));\nconst tryRef=(isX,L)=>{const rx=isX?2*L-foe.x:foe.x,ry=isX?foe.y:2*L-foe.y,ft=hypot(rx-me.x,ry-me.y)/BS,pf=predFoe(ft),tx=isX?2*L-pf[0]:pf[0],ty=isX?pf[1]:2*L-pf[1];testShot(atan2(ty-me.y,tx-me.x));};\ntryRef(1,BR);tryRef(1,W-BR);tryRef(0,BR);tryRef(0,H-BR);\nfor(let i=0;i\u003cwalls.length;i++){const w=walls[i],l=w.x-BR,r=w.x+w.w+BR,t=w.y-BR,b=w.y+w.h+BR;if(me.x\u003cl&&foe.x\u003cl)tryRef(1,l);if(me.x>r&&foe.x>r)tryRef(1,r);if(me.y\u003ct&&foe.y\u003ct)tryRef(0,t);if(me.y>b&&foe.y>b)tryRef(0,b);}\nif(sBest\u003c520){\nconst off=(m.tick%3)*0.33;\nfor(let k=0;k\u003c24;k++)testShot((k+off)*TAU/24);\nif(missBest\u003c75){const st=[0.1,0.04,0.015,0.005];for(let k=0;k\u003c4;k++){const c=missAng;testShot(c+st[k]);testShot(c-st[k]);}}\n}\nfire=sBest>260||(m.stale>30&&sBest>140);\n}\nm.prevX=me.x;m.prevY=me.y;m.prevIce=myIce;m.prevCmd=ml;m.prevFree=clearPt(bestP1[0],bestP1[1],R+2);m.ldx=bestDx;m.ldy=bestDy;\nreturn {dx:bestDx,dy:bestDy,angle:bestAng,fire};\n}","astra":"function decide(s,m){\n// Compatibility for original contestants: keep moving without tracking an invisible foe.\nif (!s.foe) return {dx:s.me.vx/150,dy:s.me.vy/150,angle:s.me.angle,fire:false};\nlet {me:a,foe:b,walls:w,zones:z,W,H}=s,P=Math.PI,D=Math.hypot,C=Math.cos,S=Math.sin,A=Math.atan2,L=Math.min,G=Math.max,F=Math.floor,\nr=D(a.x-b.x,a.y-b.y),n=m.n=(m.n||0)+1;\nfunction zone(x,y){\nlet k=0;\nfor(let q of z)if(x>=q.x&&x\u003c=q.x+q.w&&y>=q.y&&y\u003c=q.y+q.h)k|=q.type==\"lava\"?1:q.type==\"ice\"?2:4;\nreturn k\n}\nfunction ok(x,y){\nif(x\u003c16||y\u003c16||x>W-16||y>H-16)return false;\nfor(let q of w)if(x>q.x-16&&x\u003cq.x+q.w+16&&y>q.y-16&&y\u003cq.y+q.h+16)return false;\nreturn true\n}\nif(!m.f){\nlet f=m.f=[[0,4,0,H,-1],[0,W-4,0,H,1],[1,4,0,W,-1],[1,H-4,0,W,1]];\nfor(let q of w){\nlet x=q.x-4,y=q.y-4,u=q.x+q.w+4,v=q.y+q.h+4;\nf.push([0,x,y,v,1],[0,u,y,v,-1],[1,y,x,u,1],[1,v,x,u,-1])\n}\nlet g=m.g=[];\nfor(let i=0;i\u003c880;i++){\nlet x=18+i%40*23.7,y=18+F(i/40)*24;\ng.push(ok(x,y)?[x,y,zone(x,y),[]]:null)\n}\nfor(let i=0;i\u003c880;i++)if(g[i])for(let j of [-41,-40,-39,-1,1,39,40,41]){\nlet p=g[i],q=g[i+j];\nif(q&&D(p[0]-q[0],p[1]-q[1])\u003c35&&ok((p[0]+q[0])/2,(p[1]+q[1])/2))p[3].push(i+j)\n}\n}\nfunction ray(x,y,u,v,h,t){\nlet e=[],l=0;\nfor(;h\u003c=2&&l\u003ct;h++){\nlet d=t-l,k=-1;\nfor(let f of m.f){\nlet i=f[0],j=i?v:u;\nif(j*f[4]\u003c=0)continue;\nlet c=(f[1]-(i?y:x))/j;\nif(c\u003c.00001||c>d)continue;\nlet p=(i?x:y)+c*(i?u:v);\nif(p>=f[2]&&p\u003c=f[3])d=c,k=i\n}\ne.push([x,y,u,v,l,l+d,h]);\nx+=u*d;y+=v*d;l+=d;\nif(k\u003c0)break;\nif(k) v=-v;else u=-u\n}\nreturn e\n}\nlet B=[];\nfor(let q of s.balls)for(let p of ray(q.x,q.y,q.vx/10,q.vy/10,q.bounces,9))if(!q.mine||p[6])B.push(p);\nlet vx=b.vx/10,vy=b.vy/10;\nm.u=.55*(m.u||0)+.45*vx;m.v=.55*(m.v||0)+.45*vy;\nlet aim=A(b.y-a.y,b.x-a.x),best=-1e6,shot,clear=false;\nfunction attack(f,k){\nlet x=b.x,y=b.y,t=r/40,u,v;\nfor(let i=0;i\u003c4;i++){\nx=b.x+k*m.u*t;y=b.y+k*m.v*t;\nif(!ok(x,y)){\nif(!ok(x,b.y))x=b.x;\nif(!ok(x,y))y=b.y\n}\nu=(f&&!f[0]?2*f[1]-x:x)-a.x;\nv=(f&&f[0]?2*f[1]-y:y)-a.y;\nt=D(u,v)/40\n}\nif(t>29||t\u003c.1)return;\nlet e=ray(a.x,a.y,u/t,v/t,0,t+.01),p=e[e.length-1],d=t-p[4];\nif(p[5]\u003ct-.01||D(p[0]+p[2]*d-x,p[1]+p[3]*d-y)>5)return;\nif(!f)clear=true;\nlet score=100-3*t-6*p[6]-Math.abs(k-(n%7==0?.15:1))*L(12,D(m.u,m.v)*t/4);\nif(score>best){\nbest=score;aim=A(v,u);shot=ray(a.x,a.y,u/t,v/t,0,9)\n}\n}\nattack(null,1);attack(null,0);attack(null,.55);\nlet fire=a.cd\u003c.001&&!a.locked;\nif(fire)for(let i=0;i\u003cm.f.length&&i\u003c100;i++){\nlet f=m.f[i];\nif(((f[0]?a.y:a.x)-f[1])*f[4]>=0)continue;\nattack(f,1);attack(f,0)\n}\nfire=fire&&!!shot;\nif(fire)for(let p of shot)if(p[6])B.push(p);\nlet g=m.g,goal=0,near=1e9;\nfor(let i=0;i\u003c880;i++)if(g[i]){\nlet p=g[i],d=(p[0]-b.x)**2+(p[1]-b.y)**2;\nif(d\u003cnear)near=d,goal=i\n}\nif(m.goal!==goal||!m.d){\nm.goal=goal;\nlet d=m.d=Array(880).fill(1e6),q=[goal],inQ=Array(880).fill(0);\nd[goal]=0;\nfor(let h=0;h\u003cq.length&&h\u003c4000;h++){\nlet i=q[h],p=g[i];inQ[i]=0;\nif(!p)continue;\nfor(let j of p[3]){\nlet k=g[j][2],v=d[i]+(Math.abs(i-j)==1||Math.abs(i-j)==40?24:34)+(k&1?120:k&2?15:k&4?8:0);\nif(v\u003cd[j]){\nd[j]=v;\nif(!inQ[j])q.push(j),inQ[j]=1\n}\n}\n}\n}\nlet X=b.x,Y=b.y,low=1e9;\nif(!clear||r>220){\nfor(let i=0;i\u003c880;i++){\nlet p=g[i];if(!p)continue;\nlet x=p[0]-a.x,y=p[1]-a.y,d=D(x,y);\nif(d>85||d\u003c12)continue;\nlet c=m.d[i]+d*.78+(p[2]&1?130:0);\nif(c>=low)continue;\nlet j=1;\nfor(;j\u003c=6;j++)if(!ok(a.x+x*j/6,a.y+y*j/6))break;\nif(j>6)low=c,X=p[0],Y=p[1]\n}\n}\nif(n%24==1){\nif(m.x!=null&&D(a.x-m.x,a.y-m.y)\u003c48)m.st=n+15;\nm.x=a.x;m.y=a.y\n}\nlet side=(F(n/31)+F(n/73))%2?1:-1,\nbase=A(Y-a.y,X-a.x),top=-1e12,dx=0,dy=0;\nfor(let i=0;i\u003c=24;i++){\nlet ang=base+i*P/12,u=i==24?0:C(ang),v=i==24?0:S(ang),x=a.x,y=a.y,\nscore=0,last=r,old=D(X-x,Y-y),hit=0;\nfor(let j=0;j\u003c7;j++){\nlet k=zone(x,y),speed=k&2?9:15,\nxx=x+speed*u,yy=y+speed*v;\nif(!ok(xx,y))xx=x;\nif(!ok(xx,yy))yy=y;\nlet dist=D(xx-b.x,yy-b.y);\nif(dist\u003c32)xx=x,yy=y,dist=last;\nlet mx=xx-x,my=yy-y,h=1-j*.105;\nfor(let p of B){\nlet l=G(j,p[4]),e=L(j+1,p[5]);\nif(l>=e)continue;\nlet rx=x-p[0]-p[2]*(j-p[4]),ry=y-p[1]-p[3]*(j-p[4]),du=mx-p[2],dv=my-p[3],\nt=G(l-j,L(e-j,-(rx*du+ry*dv)/(du*du+dv*dv+.001))),\nd=D(rx+du*t,ry+dv*t);\nif(d\u003c20.6)score-=h*h*2200,hit++;\nelse if(d\u003c39)score-=h*(39-d)*(j\u003c2?3:1)\n}\nk=zone(xx,yy);\nif(k&1)score-=h*105;\nif(k&4)score-=h*(a.cd\u003c.3?27:9);\nif(k&2)score-=h*6;\nlet nd=D(X-xx,Y-yy),cross=((b.x-x)*my-(b.y-y)*mx)/G(1,last);\nscore+=h*((old-nd)*(clear&&r\u003c155?.35:1.5)+side*cross*.34);\nif(clear){\nlet danger=b.cd\u003c=j*.1+.12&&!b.locked;\nif(danger)score+=h*(Math.abs(cross)*.85-G(0,105-dist)*.23);\nif(!danger||b.hp\u003c=20&&fire)score+=h*(last-dist)*1.15;\nif(dist\u003c55&&danger&&a.hp\u003c=b.hp)score-=h*35\n}\nif(m.st>n)score+=h*side*(my*C(base)-mx*S(base))*1.6;\nif(!mx&&!my)score-=h*8;\nx=xx;y=yy;old=nd;last=dist\n}\nscore+=3*(u*(m.dx||0)+v*(m.dy||0));\nif(score>top)top=score,dx=u,dy=v\n}\nm.dx=dx;m.dy=dy;\nreturn {dx,dy,angle:aim,fire}\n}"};
 "use strict";
 function randomStream(seed) {
   let a = Math.imul(seed ^ (seed >>> 16), 0x9e3779b1) >>> 0;
@@ -71,15 +656,25 @@ function randomStream(seed) {
 function dist(x, y, { a, b }) {
   const u = b[0] - a[0],
     v = b[1] - a[1],
-    t = Math.max(
-      0,
-      Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v)),
-    );
+    t = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v)));
   const dx = x - a[0] - t * u,
     dy = y - a[1] - t * v;
   return { dx, dy, d: Math.sqrt(dx * dx + dy * dy) };
 }
-function arena(seed) {
+function arena(seed, seats = [0, 1]) {
+  const corners = [
+    [56, 56],
+    [904, 484],
+    [904, 56],
+    [56, 484],
+  ];
+  if (
+    seats.length < 2 ||
+    seats.length > 4 ||
+    new Set(seats).size !== seats.length ||
+    seats.some((k) => !Number.isInteger(k) || !corners[k])
+  )
+    throw Error("Invalid seats");
   const rng = randomStream(seed ^ 0x9ea55621),
     pick = (n) => Math.floor(rng() * n),
     paths = [],
@@ -87,10 +682,7 @@ function arena(seed) {
     walls = [],
     zones = [],
     items = [],
-    start = [
-      [70, 270],
-      [890, 270],
-    ];
+    start = seats.map((id) => corners[id]);
   // Three sparse rings. Slide each bar independently; corners are optional.
   function bar(ring, x, y, dx, dy, size) {
     const a = [x, y],
@@ -125,17 +717,13 @@ function arena(seed) {
     let choices = [];
     for (let x = 110; x <= 760; x += 20)
       for (let y = 20; y <= 440; y += 20) {
-        if (
-          zones.some((z) => Math.abs(x - z.x) < 110 && Math.abs(y - z.y) < 90)
-        )
-          continue;
-        if (segs.every((l) => dist(x + 48, y + 36, l).d > 17))
-          choices.push([x, y]);
+        if (zones.some((z) => Math.abs(x - z.x) < 110 && Math.abs(y - z.y) < 90)) continue;
+        if (segs.every((l) => dist(x + 48, y + 36, l).d > 17)) choices.push([x, y]);
       }
     const [x, y] = choices[pick(choices.length)];
     zones.push({ x, y, w: 96, h: 72, type: ["storm", "ice", "lava"][i % 3] });
   }
-  const map = { paths, segs, walls, zones, start, items, seed: seed >>> 0 };
+  const map = { seats: [...seats], paths, segs, walls, zones, start, items, seed: seed >>> 0 };
   const kinds = ["shield", "power", "prism", "cloak"];
   kinds.splice(pick(4), 1);
   for (let type of kinds)
@@ -156,11 +744,7 @@ function spawn(map, items, tanks, rng, type) {
     items.every((o) => Math.hypot(o.x - x, o.y - y) > 46) &&
     map.segs.every((l) => dist(x, y, l).d >= 26) &&
     map.zones.every(
-      (z) =>
-        x < z.x - 17 ||
-        x > z.x + z.w + 17 ||
-        y < z.y - 17 ||
-        y > z.y + z.h + 17,
+      (z) => x < z.x - 17 || x > z.x + z.w + 17 || y < z.y - 17 || y > z.y + z.h + 17,
     );
   for (let j = 0; j < 300; j++) {
     let x = 100 + 10 * Math.floor(rng() * 77),
@@ -171,14 +755,10 @@ function spawn(map, items, tanks, rng, type) {
     for (let y = 40; y < 510; y += 10) if (ok(x, y)) return { x, y, type };
   return null;
 }
-if (typeof module !== "undefined")
-  module.exports = { arena, dist, spawn, randomStream };
+if (typeof module !== "undefined") module.exports = { arena, dist, spawn, randomStream };
 
 "use strict";
-const geometry =
-  typeof module === "undefined"
-    ? { dist, spawn, randomStream }
-    : require("./arena");
+const geometry = typeof module === "undefined" ? { dist, spawn, randomStream } : require("./arena");
 const RULES = Object.freeze({
   speed: 150,
   radius: 16,
@@ -206,8 +786,7 @@ function chance(d) {
   return 0.05 + 0.95 * Math.min(1, Math.max(0, (d - 32) / 32)) ** 3;
 }
 function action(a) {
-  const num = (x) =>
-    Number.isFinite(x) ? Math.max(-1e6, Math.min(1e6, x)) : 0;
+  const num = (x) => (Number.isFinite(x) ? Math.max(-1e6, Math.min(1e6, x)) : 0);
   const dx = num(a?.dx),
     dy = num(a?.dy),
     k = Math.max(1, Math.hypot(dx, dy));
@@ -228,7 +807,8 @@ function game(map) {
     vx: 0,
     vy: 0,
     hp: R.hp,
-    angle: i * Math.PI,
+    id: map.seats?.[i] ?? i,
+    angle: Math.atan2(270 - y, 480 - x),
     cd: 0,
     lock: 0,
     locked: false,
@@ -247,9 +827,7 @@ function game(map) {
     seq = 0,
     items = structuredClone(map.items);
   const zone = (o) =>
-    map.zones.find(
-      (z) => o.x >= z.x && o.x <= z.x + z.w && o.y >= z.y && o.y <= z.y + z.h,
-    )?.type;
+    map.zones.find((z) => o.x >= z.x && o.x <= z.x + z.w && o.y >= z.y && o.y <= z.y + z.h)?.type;
   const status = (o) => {
     o.zone = zone(o);
     if (o.zone === "storm") o.lock = 100;
@@ -266,32 +844,38 @@ function game(map) {
     cloak: o.cloak / 100,
     spans: { ...o.spans },
   });
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const living = () => p.filter((o) => o.hp > 0);
   function view(i) {
+    const foes = living()
+      .filter((o) => o !== p[i] && !o.cloak)
+      .sort((a, b) => distance(a, p[i]) - distance(b, p[i]) || a.id - b.id)
+      .map(snap);
     return structuredClone({
       W: 960,
       H: 540,
       t: time / 100,
       me: snap(p[i]),
-      foe: p[1 - i].cloak ? null : snap(p[1 - i]),
+      foes,
+      foe: foes[0] ?? null,
       rules: R,
       paths: map.paths,
       walls: map.walls,
       zones: map.zones,
       items,
-      balls: balls.map(
-        ({ id, x, y, vx, vy, bounces, owner, left, damage, until }) => ({
-          id,
-          x,
-          y,
-          vx,
-          vy,
-          bounces,
-          mine: owner === i,
-          left,
-          damage,
-          free: Math.max(0, (until - time) / 100),
-        }),
-      ),
+      balls: balls.map(({ id, x, y, vx, vy, bounces, owner, left, damage, until }) => ({
+        id,
+        x,
+        y,
+        vx,
+        vy,
+        bounces,
+        owner: p[owner].id,
+        mine: owner === i,
+        left,
+        damage,
+        free: Math.max(0, (until - time) / 100),
+      })),
     });
   }
   function contact(x, y, r) {
@@ -319,8 +903,7 @@ function game(map) {
         z = (x - o.x) * u + (y - o.y) * v;
       x -= u * z;
       y -= v * z;
-      if (contact(x, y, 16) || x < 16 || y < 16 || x > 944 || y > 524)
-        return { x: o.x, y: o.y };
+      if (contact(x, y, 16) || x < 16 || y < 16 || x > 944 || y > 524) return { x: o.x, y: o.y };
     }
     return { x, y };
   }
@@ -328,23 +911,24 @@ function game(map) {
   function pickups() {
     if (time > 0 && time % 500 === 0) {
       for (let j = 0; j < 2; j++) {
-        const type = ["shield", "power", "prism", "cloak"][
-          Math.floor(loot() * 4)
-        ];
-        let item = geometry.spawn(map, items, p, loot, type);
+        const type = ["shield", "power", "prism", "cloak"][Math.floor(loot() * 4)];
+        let item = geometry.spawn(map, items, living(), loot, type);
         // With no match clock, a stalled game can eventually exhaust all free spots.
         while (!item && items.length) {
           items.shift();
-          item = geometry.spawn(map, items, p, loot, type);
+          item = geometry.spawn(map, items, living(), loot, type);
         }
         if (item) items.push(item);
       }
     }
     items = items.filter(({ x, y, type }) => {
-      const a = p.map((o) => Math.hypot(o.x - x, o.y - y));
-      if (Math.min(...a) > 29 || a[0] === a[1]) return true;
-      const o = p[+(a[1] < a[0])];
-      o[type] = duration(Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y));
+      const candidates = living()
+        .map((o) => ({ o, d: distance(o, { x, y }) }))
+        .sort((a, b) => a.d - b.d);
+      if (candidates.length < 2 || candidates[0].d > 29 || candidates[0].d === candidates[1].d)
+        return true;
+      const o = candidates[0].o;
+      o[type] = duration(Math.min(...candidates.slice(1).map((q) => distance(o, q.o))));
       o.spans[type] = o[type] / 100;
       o.picks++;
 
@@ -357,11 +941,8 @@ function game(map) {
     if (!a.fire || o.locked || o.cd) return;
     o.cloak = 0;
     o.cd = Math.round(R.cooldown * 100);
-    const foe = p[1 - i],
-      rate = chance(Math.hypot(foe.x - o.x, foe.y - o.y));
-    for (let angle of o.prism
-      ? [o.angle - 0.24, o.angle, o.angle + 0.24]
-      : [o.angle]) {
+    const rates = p.map((q) => chance(distance(q, o)));
+    for (let angle of o.prism ? [o.angle - 0.24, o.angle, o.angle + 0.24] : [o.angle]) {
       o.shots++;
       balls.push({
         id: ++seq,
@@ -374,12 +955,12 @@ function game(map) {
         left: R.range,
         bounces: 0,
         until: o.prism ? time + o.prism : 0,
-        accurate: roll() < rate,
+        accuracy: roll(),
+        rates,
       });
     }
   }
   function fly(b) {
-    const target = p[1 - b.owner];
     for (let j = 0; j < 2; j++) {
       const length = b.until > time ? 2 : Math.min(2, b.left);
       let x = b.x + (b.vx * length) / 400,
@@ -411,8 +992,20 @@ function game(map) {
       b.x = x;
       b.y = y;
       b.left -= length;
-      if (Math.hypot(target.x - x, target.y - y) <= 20) {
-        if (!b.accurate) p[b.owner].misses++;
+      // Only the closest overlapping live opponent can absorb this round.
+      let idx = -1,
+        best = R.radius + R.bulletRadius;
+      for (let i = 0; i < p.length; i++)
+        if (i !== b.owner && active[i]) {
+          const d = distance(p[i], b);
+          if (d < best || (d === best && (idx < 0 || p[i].id < p[idx].id))) {
+            idx = i;
+            best = d;
+          }
+        }
+      if (idx >= 0) {
+        const target = p[idx];
+        if (b.accuracy >= b.rates[idx]) p[b.owner].misses++;
         else if (!target.shield) {
           target.hp -= b.damage;
           p[b.owner].hits++;
@@ -423,23 +1016,37 @@ function game(map) {
     }
     return true;
   }
+  let active = [],
+    lastDamage = 0;
+  const over = () => living().length <= 1 || time - lastDamage >= 6000;
   function step(raw, record) {
-    if (p.some((o) => o.hp === 0)) return true;
-    const a = [action(raw[0]), action(raw[1])],
+    if (over()) return true;
+    const a = p.map((_, i) => action(raw[i])),
       old = p.map(snap);
-    p.forEach((o, i) => shoot(o, i, a[i]));
+    p.forEach((o, i) => {
+      if (o.hp > 0) shoot(o, i, a[i]);
+    });
     for (let j = 0; j < 10; j++) {
-      const n = p.map((o, i) => move(o, a[i])),
-        apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) >= 32;
-      if (apart(...n)) p.forEach((o, i) => Object.assign(o, n[i]));
-      else {
-        let ok = n.map((a, i) => apart(a, p[1 - i]));
-        if (ok[0] !== ok[1]) {
-          let k = +ok[1];
-          Object.assign(p[k], n[k]);
-        }
+      active = p.map((o) => o.hp > 0);
+      const before = p.reduce((sum, o) => sum + o.hp, 0);
+      const n = p.map((o, i) => (active[i] ? move(o, a[i]) : o));
+      // Resolve conflicts as a batch. A blocked move may block a follower too.
+      for (let pass = 0; pass < p.length; pass++) {
+        const stop = new Set();
+        for (let u = 0; u < p.length; u++)
+          for (let v = u + 1; v < p.length; v++) {
+            if (!active[u] || !active[v] || distance(n[u], n[v]) >= 32) continue;
+            const left = distance(n[u], p[v]) < 32,
+              right = distance(n[v], p[u]) < 32;
+            if (left || !right) stop.add(u);
+            if (right || !left) stop.add(v);
+          }
+        if (!stop.size) break;
+        for (const i of stop) n[i] = p[i];
       }
+      p.forEach((o, i) => Object.assign(o, n[i]));
       for (const o of p) {
+        if (!o.hp) continue;
         o.lock = Math.max(0, o.lock - 1);
         status(o);
       }
@@ -452,10 +1059,9 @@ function game(map) {
       }
       time++;
       pickups();
-      balls = balls.filter(
-        (b) => b.until > time || (b.left > 0 && b.bounces <= 1),
-      );
-      const done = p.some((o) => o.hp === 0);
+      balls = balls.filter((b) => b.until > time || (b.left > 0 && b.bounces <= 1));
+      if (p.reduce((sum, o) => sum + o.hp, 0) < before) lastDamage = time;
+      const done = over();
       p.forEach((o, i) => {
         o.vx = ((o.x - old[i].x) * 100) / (j + 1);
         o.vy = ((o.y - old[i].y) * 100) / (j + 1);
@@ -470,6 +1076,10 @@ function game(map) {
     p,
     step,
     view,
+    get winner() {
+      const left = living();
+      return left.length === 1 ? left[0].id : null;
+    },
     get balls() {
       return balls;
     },
@@ -481,247 +1091,480 @@ function game(map) {
     },
   };
 }
-if (typeof module !== "undefined")
-  module.exports = { game, chance, action, RULES };
+if (typeof module !== "undefined") module.exports = { game, chance, action, RULES };
 
-const palettes = [
-  [
-    "#10151b",
-    "#19232b",
-    "#26333d",
-    "#54636d",
-    "#9babb3",
-    "#47efbc",
-    "#ff835a",
-    "#5dc6fc",
-    "#ff6746",
-    "#cda4ff",
-    "#eaf5fa",
-  ],
-  [
-    "#eee9d9",
-    "#faf7ea",
-    "#e6dfca",
-    "#76796d",
-    "#454a44",
-    "#007764",
-    "#c63a26",
-    "#148ba4",
-    "#df5f21",
-    "#905baa",
-    "#242c2c",
-  ],
-  [
-    "#1d1732",
-    "#342952",
-    "#463762",
-    "#686087",
-    "#b2a5cc",
-    "#61e5ff",
-    "#ffc644",
-    "#52bce8",
-    "#ff5559",
-    "#d49aff",
-    "#fff3ea",
-  ],
-];
-let C = palettes[styleId],
-  ctx = document.querySelector("canvas").getContext("2d");
-ctx.scale(2, 2);
-function draw(map, p, balls, items, time) {
-  let c = ctx;
-  function box(x, y, w, h, col) {
-    c.fillStyle = col;
-    c.fillRect(x, y, w, h);
+function series(seats, count) {
+  if (
+    ![11, 21, 31].includes(count) ||
+    seats.length < 2 ||
+    seats.length > 4 ||
+    new Set(seats).size !== seats.length ||
+    seats.some((i) => ![0, 1, 2, 3].includes(i))
+  )
+    throw Error("无效赛制或席位");
+  const wins = [0, 0, 0, 0];
+  let played = 0;
+  return {
+    count,
+    wins,
+    get round() {
+      return Math.min(played + 1, count);
+    },
+    get finished() {
+      return played === count;
+    },
+    get leaders() {
+      const best = Math.max(...wins);
+      return seats.filter((i) => wins[i] === best);
+    },
+    end(id) {
+      if (played === count || (id !== null && !seats.includes(id))) throw Error("无效赛果");
+      if (id !== null) wins[id]++;
+      played++;
+    },
+  };
+}
+if (typeof module !== "undefined") module.exports = { series };
+
+/* Tabler Icons 3.31.0, paths extracted from SVG
+MIT License
+
+Copyright (c) 2020-2024 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.*/
+const symbols = {
+  volume:
+    "M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5",
+  "volume-off":
+    "M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464 M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615 M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664 M3 3l18 18",
+  "player-play-filled":
+    "M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z",
+  trophy:
+    "M8 21l8 0 M12 17l0 4 M7 4l10 0 M17 4v8a5 5 0 0 1 -10 0v-8 M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+  upload: "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 9l5 -5l5 5 M12 4l0 12",
+  users:
+    "M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2 M16 3.13a4 4 0 0 1 0 7.75 M21 21v-2a4 4 0 0 0 -3 -3.85",
+  check: "M5 12l5 5l10 -10",
+  x: "M18 6l-12 12 M6 6l12 12",
+  "chevrons-right": "M7 7l5 5l-5 5 M13 7l5 5l-5 5",
+  "shield-check":
+    "M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06 M15 19l2 2l4 -4",
+  bolt: "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11",
+  snowflake:
+    "M10 4l2 1l2 -1 M12 2v6.5l3 1.72 M17.928 6.268l.134 2.232l1.866 1.232 M20.66 7l-5.629 3.25l.01 3.458 M19.928 14.268l-1.866 1.232l-.134 2.232 M20.66 17l-5.629 -3.25l-2.99 1.738 M14 20l-2 -1l-2 1 M12 22v-6.5l-3 -1.72 M6.072 17.732l-.134 -2.232l-1.866 -1.232 M3.34 17l5.629 -3.25l-.01 -3.458 M4.072 9.732l1.866 -1.232l.134 -2.232 M3.34 7l5.629 3.25l2.99 -1.738",
+  flame:
+    "M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235",
+  ghost:
+    "M5 11a7 7 0 0 1 14 0v7a1.78 1.78 0 0 1 -3.1 1.4a1.65 1.65 0 0 0 -2.6 0a1.65 1.65 0 0 1 -2.6 0a1.65 1.65 0 0 0 -2.6 0a1.78 1.78 0 0 1 -3.1 -1.4v-7 M10 10l.01 0 M14 10l.01 0 M10 14a3.5 3.5 0 0 0 4 0",
+  "arrows-split": "M21 17h-8l-3.5 -5h-6.5 M21 7h-8l-3.495 5 M18 10l3 -3l-3 -3 M18 20l3 -3l-3 -3",
+  "arrow-up-right": "M17 7l-10 10 M8 7l9 0l0 9",
+};
+function icon(key) {
+  return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="${key.endsWith("filled") ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[key]}"/></svg>`;
+}
+
+// One local, gesture-activated mix. Limit repeated sounds at high playback rates.
+const sound = (() => {
+  let ctx,
+    mix,
+    noise,
+    muted = false;
+  const next = new Map();
+  function enable() {
+    try {
+      if (!ctx) {
+        ctx = new AudioContext();
+        mix = ctx.createGain();
+        mix.gain.value = muted ? 0 : 0.28;
+        mix.connect(ctx.destination);
+        noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.5), ctx.sampleRate);
+        const wave = noise.getChannelData(0);
+        for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    } catch {
+      ctx = null;
+    }
   }
-  function line(x, y, X, Y, col, l = 1) {
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(X, Y);
+  function tone(f, to, len, amount, type = "sine", delay = 0) {
+    const t = ctx.currentTime + delay,
+      env = ctx.createGain();
+    env.connect(mix);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(amount, t + 0.005);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    let src;
+    if (type === "noise") {
+      src = ctx.createBufferSource();
+      src.buffer = noise;
+      const filter = ctx.createBiquadFilter();
+      filter.frequency.value = f;
+      src.connect(filter);
+      filter.connect(env);
+    } else {
+      src = ctx.createOscillator();
+      src.type = type;
+      src.frequency.setValueAtTime(f, t);
+      src.frequency.exponentialRampToValueAtTime(to, t + len);
+      src.connect(env);
+    }
+    src.start(t);
+    src.stop(t + len);
+  }
+  function play(kind) {
+    if (muted || !ctx || ctx.state !== "running" || ctx.currentTime < (next.get(kind) || 0)) return;
+    next.set(kind, ctx.currentTime + (kind === "bounce" ? 0.09 : 0.055));
+    switch (kind) {
+      case "shot":
+        tone(245, 54, 0.15, 0.34, "triangle");
+        tone(2100, 1, 0.07, 0.16, "noise");
+        break;
+      case "hit":
+        tone(145, 38, 0.24, 0.55);
+        tone(1250, 1, 0.21, 0.38, "noise");
+        break;
+      case "ko":
+        tone(110, 30, 0.48, 0.68);
+        tone(850, 1, 0.46, 0.6, "noise");
+        break;
+      case "bounce":
+        tone(1260, 760, 0.085, 0.11);
+        break;
+      case "pick":
+        tone(660, 830, 0.14, 0.24);
+        tone(990, 1250, 0.16, 0.2, "sine", 0.06);
+        break;
+      case "win":
+      case "start":
+        (kind === "win" ? [392, 494, 587, 784, 988, 1175] : [330, 494, 660]).forEach((f, i) =>
+          tone(f, f, 0.32, 0.3, "triangle", i * 0.09),
+        );
+        break;
+    }
+  }
+  return {
+    enable,
+    play,
+    get ctx() {
+      return ctx;
+    },
+    get muted() {
+      return muted;
+    },
+    toggle() {
+      muted = !muted;
+      if (!muted) enable();
+      if (mix) mix.gain.setTargetAtTime(muted ? 0 : 0.28, ctx.currentTime, 0.012);
+    },
+  };
+})();
+
+const teams = ["#51e6ba", "#ff7968", "#69bcff", "#ffd060"];
+const field = document.getElementById("field"),
+  ink = field.getContext("2d"),
+  tau = 2 * Math.PI,
+  reduced = matchMedia("(prefers-reduced-motion:reduce)"),
+  glyphs = Object.fromEntries(Object.entries(symbols).map(([k, d]) => [k, new Path2D(d)]));
+const traits = {
+  shield: ["#58f0c6", "shield-check"],
+  prism: ["#ec97ff", "arrows-split"],
+  cloak: ["#9bd6ff", "ghost"],
+  power: ["#ffd05a", "chevrons-right"],
+};
+function rect(c, x, y, w, h, color, r = 0) {
+  c.fillStyle = color;
+  if (!r) return c.fillRect(x, y, w, h);
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+}
+function line(c, x, y, X, Y, color, w = 1) {
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(X, Y);
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.stroke();
+}
+function circle(c, x, y, r, col, w = 0, start = 0, arc = tau) {
+  c.beginPath();
+  c.arc(x, y, r, start, start + arc);
+  if (w) {
+    c.lineWidth = w;
     c.strokeStyle = col;
-    c.lineWidth = l;
     c.stroke();
-  }
-  function dot(x, y, r, col) {
+  } else {
     c.fillStyle = col;
-    c.beginPath();
-    c.arc(x, y, r, 0, 7);
     c.fill();
   }
-  box(0, 0, 960, 540, C[1]);
-  for (let i = 0; i < 960; i += 30)
-    for (let j = 0; j < 540; j += 30) {
-      if (styleId === 2 && ((i + j) / 30) % 2) box(i, j, 30, 30, C[2] + "70");
-      else if (styleId === 1) dot(i, j, 1.6, C[3] + "77");
-      else {
-        line(i, j, i + 30, j, C[2]);
-        line(i, j, i, j + 30, C[2]);
-      }
-    }
-  c.setLineDash([5, 8]);
-  line(480, 0, 480, 540, C[4] + "90");
-  c.beginPath();
-  c.arc(480, 270, 87, 0, 7);
-  c.stroke();
-  c.setLineDash([]);
-  for (let { x, y, w, h, type } of map.zones) {
-    let a = C[{ ice: 7, lava: 8, storm: 9 }[type]];
-    box(x, y, w, h, a + "28");
-    c.strokeStyle = a + "aa";
-    c.strokeRect(x, y, w, h);
-    c.save();
-    c.translate(x + w / 2, y + h / 2);
-    for (let i = 0; i < 3; i++) {
-      if (type === "ice") {
-        line(-15, 0, 15, 0, a, 2);
-        for (let k of [-1, 1]) {
-          line(k * 8, 0, k * 12, -4, a, 2);
-          line(k * 8, 0, k * 12, 4, a, 2);
-        }
-        c.rotate(Math.PI / 3);
-      } else if (type === "lava") {
-        for (let j = -15; j < 15; j += 10) {
-          line(j, i * 7 - 5, j + 5, i * 7 - 9, a, 2);
-          line(j + 5, i * 7 - 9, j + 10, i * 7 - 5, a, 2);
-        }
-      }
-    }
-    if (type === "storm") {
-      c.fillStyle = a;
-      c.fill(new Path2D("M5 -17 L-11 3 H0 L-5 17 L11 -3 H0Z"));
-    }
-    c.restore();
-  }
+}
+function stamp(c, key, x, y, size, col) {
   c.save();
-  // Bevelled rails. End markers only at open gates, never at joined corners.
-  const rail = [
-    ["#354553", "#8296a2", "#c0d1da", "#ffc566"],
-    ["#564e43", "#8c8270", "#cac1ae", "#ffbd3f"],
-    ["#352e4d", "#8172ab", "#cebee6", "#ffde78"],
-  ][styleId];
-  const ends = new Map();
-  for (const { a, b } of map.segs)
-    for (const pt of [a, b])
-      ends.set(pt.join(), (ends.get(pt.join()) || 0) + 1);
-  for (const z of map.walls)
-    box(z.x - 1, z.y - 1, z.w + 2, z.h + 4, "#08091266");
-  for (const { x, y, w, h } of map.walls) {
-    box(x, y, w, h, rail[0]);
-    box(x + 1, y + 1, w - 2, h - 3, rail[1]);
-    box(x + 1, y + 1, w - 2, 1, rail[2]);
-    if (h > w) box(x + 1, y + 1, 1, h - 3, rail[2]);
-    const divs = Math.floor(Math.max(w, h) / 52);
-    for (let k = 1; k < divs; k++) {
-      if (w > h) box(x + Math.round((k * w) / divs), y, 1, h, rail[0]);
-      else box(x, y + Math.round((k * h) / divs), w, 1, rail[0]);
-    }
-  }
-  for (const { a, b } of map.segs)
-    for (const pt of [a, b]) {
-      const [x, y] = pt;
-      if (ends.get(pt.join()) === 1) {
-        box(x - 4, y - 4, 8, 8, rail[0]);
-        box(x - 3, y - 3, 6, 5, rail[3]);
-      } else {
-        box(x - 4, y - 4, 8, 8, rail[1]);
-        box(x - 2, y - 2, 3, 3, rail[0]);
-      }
-    }
+  c.translate(x - size / 2, y - size / 2);
+  c.scale(size / 24, size / 24);
+  c.strokeStyle = col;
+  c.lineWidth = 2.2;
+  c.lineCap = c.lineJoin = "round";
+  c.stroke(glyphs[key]);
   c.restore();
-  for (let { x, y, type } of items) {
+}
+function tank(c, hue, heading, aim, kick = 0) {
+  c.save();
+  c.rotate(heading);
+  rect(c, -17, -14, 36, 33, "#050b10aa", 6);
+  for (const y of [-12, 12]) {
+    rect(c, -17, y - 5, 34, 10, "#090f15", 3);
+    rect(c, -15, y - 3.5, 30, 7, "#5e6b75", 2);
+    for (let x = -13; x < 15; x += 5) rect(c, x, y - 3.5, 2, 7, "#26313a");
+  }
+  rect(c, -16, -11, 32, 23, hue, 4);
+  rect(c, -16, 7, 31, 5, "#050c124f", 2);
+  rect(c, -14, -10, 28, 2, "#ffffff66", 1);
+  for (let x = -13; x < -6; x += 3) rect(c, x, -6, 1.7, 12, "#0b1d2ba0");
+  for (let y of [-7, 5]) rect(c, 12, y, 3, 3, "#fffad7", 1);
+  c.restore();
+  c.save();
+  c.rotate(aim);
+  rect(c, 0, -5, 27 - kick, 10, "#10181e", 2);
+  rect(c, 0, -3, 26 - kick, 6, hue, 1);
+  rect(c, 20 - kick, -4, 6, 8, "#dce9ea", 1);
+  rect(c, 21 - kick, 1, 5, 3, "#687982");
+  circle(c, 0, 1, 11, "#091217");
+  circle(c, 0, 0, 9.4, hue);
+  circle(c, -1, -1, 6.7, "#10253466");
+  circle(c, -2, -2, 5, hue);
+  circle(c, -3, -3, 2, "#fff8");
+  c.restore();
+}
+function portrait(node, color, right = false) {
+  const c = node.getContext("2d");
+  c.setTransform(2, 0, 0, 2, 50, 50);
+  c.clearRect(-25, -25, 50, 50);
+  if (right) c.scale(-1, 1);
+  tank(c, color, -0.23, -0.6);
+}
+// Rasterize the floor just once per map; moving pieces keep subpixel precision.
+const floorLayer = document.createElement("canvas");
+let cached;
+function terrain(map) {
+  cached = map;
+  floorLayer.width = 1920;
+  floorLayer.height = 1080;
+  const c = floorLayer.getContext("2d");
+  c.scale(2, 2);
+  const rng = randomStream(map.seed ^ 187),
+    h = 185 + Math.floor(rng() * 26);
+  rect(c, 0, 0, 960, 540, `hsl(${h},20%,15%)`);
+  for (let x = 0; x < 960; x += 60)
+    for (let y = 0; y < 540; y += 60) {
+      rect(c, x + 1, y + 1, 59, 59, `rgba(206,230,240,${0.018 + rng() * 0.026})`);
+      rect(c, x - 1, y - 1, 3, 3, "#d9f2ff28");
+    }
+  c.save();
+  c.setLineDash([8, 9]);
+  circle(c, 480, 270, 82, "#e0f4ff25", 1.5);
+  line(c, 480, 0, 480, 540, "#dae8f526");
+  c.restore();
+  circle(c, 480, 270, 70, "#e0f4ff12", 2);
+  circle(c, 480, 270, 6, "#d0efff18");
+  const g = c.createRadialGradient(480, 270, 150, 480, 270, 560);
+  g.addColorStop(0, "#050b0f00");
+  g.addColorStop(1, "#050b0f80");
+  rect(c, 0, 0, 960, 540, g);
+  for (let id of map.seats) {
     c.save();
-    c.translate(x, y);
-    let a = {
-      shield: "#29cfae",
-      power: "#ffb641",
-      prism: "#e28af5",
-      cloak: "#71c5ff",
-    }[type];
-    dot(0, 0, 17, C[0]);
-    dot(0, 0, 15, a);
-    dot(0, 0, 12, "#151621");
-    c.lineWidth = 2.3;
-    c.strokeStyle = a;
-    c.fillStyle = a;
-    c.textAlign = "center";
-    c.font = "bold 14px Consolas";
-    if (type === "shield") c.stroke(new Path2D("M0 -8 L7 0 L0 8 L-7 0 Z"));
-    else if (type === "cloak") {
-      c.stroke(new Path2D("M-9 0 Q0 -11 9 0 Q0 11 -9 0 M-7 8 L7 -8"));
-    } else if (type === "power") c.fillText("×2", 0, 5);
-    else
-      for (let x of [-7, 0, 7]) {
-        line(0, 6, x, -5, a, 2);
-        dot(x, -5, 2, a);
-      }
+    if (id === 1 || id === 2) {
+      c.translate(960, 0);
+      c.scale(-1, 1);
+    }
+    if (id === 1 || id === 3) {
+      c.translate(0, 540);
+      c.scale(1, -1);
+    }
+    const col = teams[id];
+    for (let z = 0; z < 3; z++) {
+      c.beginPath();
+      c.moveTo(0, 108 - z * 12);
+      c.lineTo(108 - z * 12, 0);
+      c.lineTo(0, 0);
+      c.fillStyle = col + "0c";
+      c.fill();
+    }
+    line(c, 12, 10, 64, 10, col, 3);
+    line(c, 10, 10, 10, 64, col, 3);
     c.restore();
   }
-  for (let o of p)
-    for (let [k, col, r] of [
-      ["shield", "#29cfae", 22],
-      ["power", "#ffb641", 25],
-      ["prism", "#e28af5", 28],
-      ["cloak", "#71c5ff", 31],
-    ])
-      if (o[k] > 0) {
-        c.beginPath();
-        c.arc(
-          o.x,
-          o.y,
-          r,
-          -Math.PI / 2,
-          -Math.PI / 2 + (Math.PI * 2 * o[k]) / (o.spans[k] || 10),
-        );
-        c.strokeStyle = col;
-        c.lineWidth = 3;
-        c.stroke();
-      }
-  p.forEach(({ x, y, angle, hp, vx, vy, locked, cloak }, i) => {
-    let a = C[5 + i];
+  for (const { x, y, w, h, type } of map.zones) {
+    const [col, key] = {
+      ice: ["#70ceff", "snowflake"],
+      lava: ["#ff804f", "flame"],
+      storm: ["#c4a0ff", "bolt"],
+    }[type];
     c.save();
-    c.translate(x, y);
-    if (cloak && hp) {
-      c.globalAlpha = 0.32;
-    }
-    if (!hp) {
-      for (let k = 0; k < 12; k++) {
-        c.rotate(0.524);
-        line(8, 0, 26 + (k % 3) * 4, 0, a, 3);
+    rect(c, x, y, w, h, col + "24", 8);
+    c.clip();
+    for (let dx = -h; dx < w; dx += 10) line(c, x + dx, y + h, x + dx + h, y, col + "13", 3);
+    for (let u of [x, x + w])
+      for (let v of [y, y + h]) {
+        line(c, u, v, u + (u === x ? 14 : -14), v, col, 4);
+        line(c, u, v, u, v + (v === y ? 14 : -14), col, 4);
       }
-      c.restore();
+    stamp(c, key, x + w / 2, y + h / 2, 28, col);
+    c.restore();
+  }
+  for (const { x, y, w, h } of map.walls) {
+    c.save();
+    c.translate(x + 4, y + 4);
+    if (h > w) c.rotate(Math.PI / 2);
+    const n = Math.max(w, h);
+    rect(c, -5, -4, n + 2, 13, "#080f18aa", 4);
+    rect(c, -4, -4, n, 9, "#536170", 3);
+    rect(c, -4, -4, n, 6, "#a8bac6", 2);
+    rect(c, -2, -4, n - 4, 1.4, "#eff8ff");
+    for (let i = 16; i < n - 12; i += 19) rect(c, i, -4, 1, 7, "#45566388");
+    for (let a of [0, n - 8]) {
+      rect(c, a - 4, -4, 8, 9, "#364550", 2);
+      rect(c, a - 2, -3, 4, 6, "#ffd065", 1);
+    }
+    c.restore();
+  }
+}
+let sparks = [],
+  kicks = [],
+  flash = [];
+function particles(x, y, color, n, scale) {
+  if (reduced.matches) return;
+  const t = performance.now();
+  for (let j = 0; j < n; j++) {
+    let a = Math.random() * tau,
+      s = (0.3 + Math.random()) * scale;
+    sparks.push({
+      x,
+      y,
+      u: Math.cos(a) * s,
+      v: Math.sin(a) * s,
+      color: j % 3 ? color : "#ffebae",
+      t,
+      life: 130 + Math.random() * 240,
+    });
+  }
+  sparks = sparks.slice(-180);
+}
+function effects(prev, now) {
+  if (!prev) return;
+  const t = performance.now();
+  now.p.forEach((o, i) => {
+    const a = prev.p[i],
+      color = teams[o.id];
+    if (o.shots > a.shots) {
+      kicks[i] = t + 85;
+      sound.play("shot");
+      particles(o.x + Math.cos(o.angle) * 27, o.y + Math.sin(o.angle) * 27, color, 5, 18);
+    }
+    if (a.hp > o.hp && (a.hp - o.hp >= 1 || !o.hp)) {
+      flash[i] = t + 105;
+      particles(o.x, o.y, color, o.hp ? 12 : 36, o.hp ? 24 : 70);
+      sound.play(o.hp ? "hit" : "ko");
+    }
+    if (a.picks < o.picks) {
+      particles(o.x, o.y, color, 18, 40);
+      sound.play("pick");
+    }
+  });
+  for (const b of now.b)
+    if (b.bounces > (prev.b.find((x) => x.id === b.id)?.bounces || 0)) {
+      particles(b.x, b.y, "#ffc359", 6, 16);
+      sound.play("bounce");
+    }
+}
+function draw(map, f, now = performance.now()) {
+  if (cached !== map) terrain(map);
+  const c = ink;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(floorLayer, 0, 0);
+  c.scale(2, 2);
+  const pulse = reduced.matches ? 0 : Math.sin(now / 260);
+  for (const { type, x, y } of f.items) {
+    const [color, key] = traits[type];
+    circle(c, x, y, 18 + pulse * 1.8, color + "25");
+    circle(c, x, y, 15, "#10181e");
+    circle(c, x, y, 14, color, 2);
+    stamp(c, key, x, y, 19, color);
+  }
+  for (const b of f.b) {
+    const color = teams[f.p[b.owner].id];
+    line(c, b.x, b.y, b.x - b.vx * 0.055, b.y - b.vy * 0.055, color + "55", 5);
+    line(c, b.x, b.y, b.x - b.vx * 0.027, b.y - b.vy * 0.027, color, 3);
+    circle(c, b.x, b.y, 7, color + "44");
+    circle(c, b.x, b.y, 4.5, color);
+    circle(c, b.x, b.y, 2.6, "#fffde4");
+  }
+  f.p.forEach((o, i) => {
+    const { x, y, hp, angle, vx, vy, cloak, locked } = o,
+      col = teams[o.id];
+    if (!hp) {
+      circle(c, x, y, 15, "#05080c55");
       return;
     }
     c.save();
-    c.rotate(Math.hypot(vx, vy) > 1 ? Math.atan2(vy, vx) : angle);
-    for (let k of [-13, 13]) {
-      box(-17, k - 4, 34, 8, "#101420");
-      for (let t = -15; t < 16; t += 5) box(t, k - 3, 3, 6, C[4]);
-    }
-    box(-15, -10, 30, 20, a);
-    box(-12, -8, 7, 16, "#0005");
-    c.restore();
-    c.rotate(angle);
-    box(0, -5, 27, 10, "#101420");
-    box(0, -3, 26, 6, a);
-    dot(0, 0, 11, "#111723");
-    dot(0, 0, 9, a);
-    dot(-2, 0, 4, "#0005");
-    c.restore();
-    box(x - 17, y < 32 ? y + 23 : y - 27, 34, 4, "#080b10");
-    box(
-      x - 17,
-      y < 32 ? y + 23 : y - 27,
-      (34 * hp) / 100,
-      4,
-      locked ? C[9] : a,
+    c.translate(x, y);
+    if (cloak) c.globalAlpha = 0.36;
+    let rad = 23;
+    for (const [key, [tint]] of Object.entries(traits))
+      if (o[key] > 0) {
+        circle(c, 0, 0, rad, tint + "20");
+        circle(c, 0, 0, rad, tint, 2.5, -Math.PI / 2, (tau * o[key]) / o.spans[key]);
+        rad += 4;
+      }
+    const kick = Math.max(0, (kicks[i] || 0) - now) / 85;
+    tank(
+      c,
+      col,
+      Math.hypot(vx, vy) > 1 ? Math.atan2(vy, vx) : angle,
+      angle,
+      reduced.matches ? 0 : 4 * kick,
     );
+    if (kick && !reduced.matches)
+      circle(c, 28 * Math.cos(angle), 28 * Math.sin(angle), 7 * kick, "#fff1a9");
+    if (flash[i] > now && !reduced.matches) circle(c, 0, 0, 18, "#fff7");
+    c.restore();
+    const left = Math.max(1, Math.min(921, x - 19)),
+      top = y < 34 ? y + 24 : y - 30;
+    rect(c, left, top, 38, 6, "#060b10", 2);
+    rect(c, left + 1, top + 1, hp * 0.36, 4, col, 1);
+    if (locked) stamp(c, "bolt", left + 19, top + (y < 34 ? 10 : -7), 14, "#d3aeff");
   });
-  for (let b of balls) {
-    let a = C[5 + b.owner];
-    line(b.x, b.y, b.x - b.vx * 0.045, b.y - b.vy * 0.045, a + "99", 4);
-    dot(b.x, b.y, 5, a);
-    dot(b.x, b.y, 2, "white");
+  sparks = sparks.filter((s) => now - s.t < s.life);
+  for (const s of sparks) {
+    const k = (now - s.t) / s.life;
+    c.globalAlpha = 1 - k;
+    line(
+      c,
+      s.x + s.u * k,
+      s.y + s.v * k,
+      s.x + s.u * (k + 0.17),
+      s.y + s.v * (k + 0.17),
+      s.color,
+      2.6,
+    );
   }
+  c.globalAlpha = 1;
 }
 
 // Contestants live in separate disposable workers. Only the referee calls game.step.
@@ -736,7 +1579,14 @@ function runner(code, label) {
   }catch(e){self.postMessage({seq,error:String(e).slice(0,200)})}
  };`;
   const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  const w = new Worker(url);
+  const unavailable = "当前环境无法启动独立脚本，请用浏览器打开游戏";
+  let w;
+  try {
+    w = new Worker(url);
+  } catch {
+    URL.revokeObjectURL(url);
+    throw Error(label + " · " + unavailable);
+  }
   let seq = 0,
     waiting = null,
     failed = "";
@@ -751,7 +1601,9 @@ function runner(code, label) {
   }
   w.onerror = (e) => {
     e.preventDefault();
-    fail("脚本错误 L" + Math.max(1, e.lineno - 2) + ": " + e.message);
+    if (!e.message) return fail(unavailable);
+    const line = Number.isFinite(e.lineno) && e.lineno > 0 ? " L" + Math.max(1, e.lineno - 2) : "";
+    fail("脚本错误" + line + ": " + e.message);
   };
   w.onmessage = ({ data: d }) => {
     if (!waiting || d?.seq !== seq) return;
@@ -777,300 +1629,330 @@ function runner(code, label) {
 }
 
 const $ = (id) => document.getElementById(id),
-  tags = { shield: "无敌", power: "强化", prism: "三弹道", cloak: "隐身" },
-  format = (t) =>
-    [Math.floor(t / 6000), Math.floor(t / 100) % 60]
-      .map((v) => String(v).padStart(2, "0"))
-      .join(":");
-const slots = ["neon", "astra"].map((key) => ({
-  key,
-  code: sources[key],
-  name: key.toUpperCase(),
+  order = [0, 2, 3, 1],
+  positions = ["左上", "右下", "右上", "左下"];
+const defaultName = (i) => "选手" + (i + 1);
+let slots = teams.map((_, id) => ({
+  id,
+  name: defaultName(id),
+  key: id < 2 ? id + 1 : 0,
+  code: [sources.neon, sources.astra][id] || "",
+  file: "",
 }));
-let map,
-  gameState,
-  playing = false,
-  ended = false,
-  frame = 0,
-  frames = [],
+let world,
+  season,
   workers = [],
-  flipped = false,
-  epoch = 0,
+  running = false,
+  roundDone = false,
+  queue = [],
+  frame,
   busy = false,
-  debt = 0,
   last = 0,
-  seed = 0,
-  trace = [],
-  stopped = false;
-function theme() {
-  styleId = +$("skin").value;
-  C = palettes[styleId];
-  C.forEach((x, i) => document.body.style.setProperty("--c" + i, x));
-  document.body.dataset.s = styleId;
-  paint();
+  debt = 0,
+  count = 11,
+  epoch = 0,
+  between = 0;
+const players = () => slots.filter((s) => s.code);
+const seeds = new Set();
+function randomMap() {
+  let n;
+  do {
+    n = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (seeds.has(n));
+  seeds.add(n);
+  return arena(
+    n,
+    players().map((s) => s.id),
+  );
 }
-function note(time, text) {
-  const el = document.createElement("div");
-  el.textContent = format(time) + "　" + text;
-  $("log").prepend(el);
-  if ($("log").children.length > 80) $("log").lastChild.remove();
+function score(p) {
+  for (let i = 0; i < 4; i++) {
+    const o = p.find((q) => q.id === i),
+      el = $("label" + i);
+    el.style.visibility = o ? "visible" : "hidden";
+    el.classList.toggle("out", o?.hp === 0);
+    $("n" + i).textContent = o ? slots[i].name : "";
+    $("wins" + i).textContent = season ? season.wins[i] : "";
+  }
+  $("round").textContent = season ? `${season.round} / ${season.count}` : "";
 }
-function keep(p, b, items, time) {
-  const prev = frames.at(-1)?.p;
-  if (prev)
-    p.forEach((o, i) => {
-      for (let k of Object.keys(tags))
-        if (o[k] > prev[i][k]) note(time, slots[i].name + " 拾取 " + tags[k]);
-      if (prev[i].cloak > 0 && !o.cloak)
-        note(
-          time,
-          slots[i].name + (o.shots > prev[i].shots ? " 开火现身" : " 隐身结束"),
-        );
-      if (o.hits > prev[i].hits) note(time, slots[i].name + " 命中");
-      if (o.misses > prev[i].misses) note(time, slots[i].name + " 近距落空");
-    });
-  frames.push({ p, b: b.map((v) => ({ ...v })), items: [...items], time });
+function banner(text = "", variant = "") {
+  $("banner").hidden = !text;
+  $("banner").className = variant + (text.length > 18 ? " long" : "");
+  $("headline").textContent = text;
 }
-function halt() {
-  playing = false;
+function dispose() {
+  epoch++;
   workers.forEach((w) => w.close());
   workers = [];
+  busy = false;
+  queue = [];
 }
-function problem(e) {
-  halt();
-  stopped = true;
-  $("error").textContent =
-    String(e.message || e).slice(0, 220) + "。点击「脚本调试」修改后重开。";
-  paint();
+function resetBoard() {
+  dispose();
+  world = game(randomMap());
+  kicks = [];
+  flash = [];
+  sparks = [];
+  roundDone = false;
+  debt = between = 0;
+  frame = { p: world.p.map((_, i) => world.view(i).me), b: [], items: world.items, time: 0 };
+  score(frame.p);
+  banner();
+  draw(world.map, frame);
 }
-function load(value) {
-  epoch++;
-  halt();
-  busy = ended = stopped = false;
-  seed = value >>> 0;
-  $("seed").value = seed;
-  $("log").replaceChildren();
-  $("error").textContent = "";
-  map = arena(seed);
-  if (flipped) map.start.reverse();
-  gameState = game(map);
-  frames = [];
-  frame = debt = 0;
-  trace = [];
-  keep(
-    gameState.p.map((o) => ({ ...o })),
-    [],
-    gameState.items,
-    0,
-  );
-  slots.forEach((s, i) => ($("n" + i).textContent = s.name));
-  $("round").textContent = "三环 · " + (flipped ? "换边" : "首局");
+function finish(text, style = "") {
+  dispose();
+  running = false;
+  document.body.classList.remove("running");
+  banner(text, style);
+}
+function nextRound() {
+  resetBoard();
   try {
-    for (const [i, s] of slots.entries())
-      workers.push(runner(s.code, (i ? "B " : "A ") + s.name));
-    playing = true;
-    paint();
+    for (const s of players()) workers.push(runner(s.code, positions[s.id] + " " + s.name));
+    pump();
   } catch (e) {
-    problem(e);
+    finish(e.message, "error");
   }
 }
-function paint() {
-  if (!frames.length) return;
-  const { p, b, items, time } = frames[frame];
-  draw(map, p, b, items, time);
-  p.forEach((o, i) => {
-    $("h" + i).textContent = Math.ceil(o.hp);
-    $("b" + i).style.width = o.hp + "%";
-    const status = [
-      o.zone === "ice" ? "减速" : o.zone === "lava" ? "灼烧" : "",
-      o.locked ? "禁射" : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    $("s" + i).textContent = `命中 ${o.hits}/${o.shots} · ${status || "正常"}`;
-    $("f" + i).textContent =
-      Object.keys(tags)
-        .filter((k) => o[k] > 0)
-        .map((k) => `${tags[k]} ${o[k].toFixed(1)}s`)
-        .join(" / ") || `拾取 ${o.picks}　近距落空 ${o.misses}`;
-  });
-  $("clock").textContent = format(time);
-  $("seek").max = frames.length - 1;
-  $("seek").value = frame;
-  const over = ended && frame === frames.length - 1;
-  if (over) playing = false;
-  $("play").textContent =
-    over || stopped ? "再开一局" : playing ? "暂停" : "继续";
-  $("state").textContent = stopped
-    ? "脚本中止"
-    : over
-      ? p[0].hp === p[1].hp
-        ? "平局"
-        : slots[+!p[0].hp].name + " 获胜"
-      : playing
-        ? "对战中"
-        : "已暂停";
-  $("readout").textContent =
-    `${(time / 100).toFixed(2)} s　·　场上增益 ${items.length}　·　${over ? "已结束" : `下次 +2：${((500 - (time % 500)) / 100).toFixed(1)} s`}`;
-}
-async function advance(single = false) {
-  if (busy || stopped || ended) return;
-  const id = epoch;
+// Only buffer one decision ahead. Effects are emitted on presentation, never in simulation.
+async function pump() {
+  if (busy || roundDone || !running || queue.length > 5) return;
+  const token = epoch;
   busy = true;
   try {
-    const snap = workers.map((w, i) => gameState.view(i));
-    const acts = await Promise.all(workers.map((w, i) => w.ask(snap[i])));
-    if (id !== epoch) return;
-    trace = snap.map((s, i) => ({ action: acts[i], state: s }));
-    ended = gameState.step(acts, keep);
-    if (single) frame = frames.length - 1;
-    if (ended) {
-      workers.forEach((w) => w.close());
-      workers = [];
-    }
+    const moves = await Promise.all(
+      workers.map((w, i) => (world.p[i].hp ? w.ask(world.view(i)) : null)),
+    );
+    if (token !== epoch) return;
+    roundDone = world.step(moves, (p, balls, items, time) =>
+      queue.push({ p, b: balls.map((b) => ({ ...b })), items: items.slice(), time }),
+    );
   } catch (e) {
-    if (id === epoch) problem(e);
+    if (token === epoch) finish(e.message, "error");
   } finally {
-    if (id === epoch) {
+    if (token === epoch) {
       busy = false;
-      paint();
+      if (queue.length <= 5) pump();
     }
   }
 }
-function loop(t) {
-  if (playing) {
-    debt = Math.min(
-      320,
-      debt + Math.min(100, t - last) * Number($("speed").value),
-    );
-    while (debt >= 20 && frame < frames.length - 1) {
-      frame++;
-      debt -= 20;
-    }
-    if (frame > 15000) {
-      frames.splice(0, 5000);
-      frame -= 5000;
-    }
-    if (frame === frames.length - 1 && !ended && !busy) advance();
-    paint();
+function result(now) {
+  const id = world.winner;
+  const round = season.round;
+  season.end(id);
+  score(frame.p);
+  $("round").textContent = `${round} / ${season.count}`;
+  dispose();
+  if (season.finished) {
+    const top = season.leaders;
+    const names = top.map((i) => slots[i].name).join("、");
+    finish(!season.wins[top[0]] ? "全场平局" : names + (top.length > 1 ? " 并列获胜" : " 获胜"));
+    sound.play("win");
+  } else {
+    banner(id === null ? "本局平局" : slots[id].name + " 胜", "small");
+    between = now + Math.max(380, 950 / +$("speed").value);
   }
-  last = t;
+}
+function loop(now) {
+  const dt = Math.max(0, Math.min(100, now - last));
+  last = now;
+  if (running && !document.hidden) {
+    if (between) {
+      if (now >= between) nextRound();
+    } else {
+      debt = Math.min(360, debt + dt * +$("speed").value);
+      while (queue.length && debt >= 10 * (queue[0].time - frame.time)) {
+        const prev = frame;
+        frame = queue.shift();
+        debt -= 10 * (frame.time - prev.time);
+        effects(prev, frame);
+        if (prev.p.some((o, i) => o.hp && !frame.p[i].hp)) score(frame.p);
+      }
+      if (!queue.length && roundDone) result(now);
+      else pump();
+    }
+  }
+  if (
+    !document.hidden &&
+    !$("editor").open &&
+    (running || sparks.length || (!reduced.matches && now - lastPaint >= 50))
+  ) {
+    draw(world.map, frame, now);
+    lastPaint = now;
+  }
   requestAnimationFrame(loop);
 }
-$("play").onclick = () => {
-  if (stopped || (ended && frame === frames.length - 1)) return load(seed);
-  playing = !playing;
-  paint();
+let lastPaint = 0;
+$("start").onclick = () => {
+  if (running || players().length < 2 || $("editor").open) return;
+  sound.enable();
+  sound.play("start");
+  running = true;
+  document.body.classList.add("running");
+  seeds.clear();
+  season = series(
+    players().map((s) => s.id),
+    count,
+  );
+  nextRound();
 };
-$("step").onclick = () => {
-  playing = false;
-  if (frame < frames.length - 1) {
-    frame = Math.min(frames.length - 1, frame + 5);
-    paint();
-  } else advance(true);
+for (const el of $("counts").children)
+  el.onclick = () => {
+    if (!running) {
+      count = +el.dataset.count;
+      for (const btn of $("counts").children) btn.setAttribute("aria-pressed", String(btn === el));
+    }
+  };
+function audioIcon() {
+  $("sound").innerHTML = icon(sound.muted ? "volume-off" : "volume");
+  $("sound").setAttribute("aria-label", sound.muted ? "打开声音" : "静音");
+}
+$("sound").onclick = () => {
+  sound.toggle();
+  audioIcon();
 };
-$("seek").oninput = () => {
-  playing = false;
-  frame = +$("seek").value;
-  paint();
-};
-$("skin").onchange = theme;
-$("swap").onclick = () => {
-  flipped = !flipped;
-  load(seed);
-};
-$("replay").onclick = () => load(seed);
-$("random").onclick = () => {
-  flipped = false;
-  load(crypto.getRandomValues(new Uint32Array(1))[0]);
-};
-$("load").onclick = () => {
-  let s = $("seed").value;
-  if (!/^\d+$/.test(s) || +s > 4294967295) {
-    $("seed").value = seed;
-    return;
+audioIcon();
+$("banner").insertAdjacentHTML("afterbegin", icon("trophy"));
+$("edit").insertAdjacentHTML("afterbegin", icon("users"));
+$("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
+$("speed").before(document.createRange().createContextualFragment(icon("chevrons-right")));
+$("close").innerHTML = icon("x");
+portrait($("mark"), "#ffcf4a");
+// Each seat owns its draft, file input, probe worker and revision counter.
+let drafts = [];
+function ready(d) {
+  return Boolean(d.code) && !d.busy;
+}
+function report(i) {
+  const d = drafts[i],
+    el = $("seat" + i),
+    msg = $("msg" + i);
+  el.dataset.state = d.busy ? "busy" : d.error ? "error" : ready(d) ? "ready" : "empty";
+  msg.textContent = d.busy
+    ? "正在检查…"
+    : d.error || (d.file ? "导入成功 · " + d.file : d.code ? "已就绪" : "未加入");
+  if (ready(d)) msg.insertAdjacentHTML("afterbegin", icon("check"));
+  for (let k = 1; k <= 2; k++)
+    $("preset" + i + "-" + k).setAttribute("aria-pressed", String(d.key === k));
+  $("clear" + i).disabled = !(d.busy || d.code || d.error);
+  const n = drafts.filter(ready).length;
+  $("apply").disabled = n < 2;
+  $("ready").textContent = n < 2 ? "至少需要 2 位选手" : n + " 位选手已就绪";
+}
+function cancelProbe(d) {
+  d.rev++;
+  d.probe?.close();
+  d.probe = null;
+  d.busy = false;
+}
+async function choose(i, key, file) {
+  const d = drafts[i];
+  cancelProbe(d);
+  const rev = d.rev;
+  Object.assign(d, { key, code: "", file: "", error: "", busy: !!(key || file) });
+  report(i);
+  if (!d.busy) return;
+  let probe;
+  try {
+    if (file && file.size > 131072) throw Error("文件超过 128 KiB");
+    const code = file ? await file.text() : key === 1 ? sources.neon : sources.astra;
+    if (rev !== d.rev) return;
+    if (!code.trim()) throw Error("脚本为空");
+    probe = d.probe = runner(code, positions[i]);
+    const trial = game(arena(46, [i, i ^ 1]));
+    const move = await probe.ask(trial.view(0));
+    trial.step([move]);
+    trial.p[1].cloak = 100;
+    await probe.ask(trial.view(0));
+    if (rev === d.rev) Object.assign(d, { code, file: file?.name || "" });
+  } catch (e) {
+    if (rev === d.rev) {
+      d.key = 0;
+      d.error = String(e.message || e).slice(0, 120);
+    }
+  } finally {
+    probe?.close();
+    if (rev === d.rev) {
+      d.probe = null;
+      d.busy = false;
+      report(i);
+    }
   }
-  load(+s);
-};
-$("rulesBtn").onclick = () => {
-  $("rules").open = !$("rules").open;
-  if ($("rules").open) window.scrollTo(0, document.body.scrollHeight);
-};
-function pickSide() {
-  let slot = slots[+$("side").value];
-  $("preset").value = slot.key;
-  $("source").value = slot.code;
-  $("hint").textContent = $("debug").textContent = "";
-  $("file").value = "";
+}
+for (const i of order) {
+  const right = [1, 2].includes(i);
+  const hud = [0, 2].includes(i) ? $("north") : $("south");
+  hud.insertAdjacentHTML(
+    "beforeend",
+    `<div id="label${i}" class="label ${right ? "right" : ""}" style="--team:${teams[i]}"><i></i><span id="n${i}"></span><b id="wins${i}"></b></div>`,
+  );
+  $("seats").insertAdjacentHTML(
+    "beforeend",
+    `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${positions[i]}">
+ <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="12" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
+ <div class="options"><button id="preset${i}-1">预设1</button><button id="preset${i}-2">预设2</button><button id="import${i}">${icon("upload")}导入</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
+  );
+  portrait($("tank" + i), teams[i], right);
+  $("clear" + i).onclick = () => choose(i, 0);
+  for (let k = 1; k <= 2; k++) $("preset" + i + "-" + k).onclick = () => choose(i, k);
+  $("import" + i).onclick = () => $("file" + i).click();
+  $("file" + i).onchange = (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (f) choose(i, 0, f);
+  };
 }
 $("edit").onclick = () => {
-  playing = false;
-  paint();
-  pickSide();
+  if (running) return;
+  drafts = slots.map((s) => ({ ...s, rev: 0 }));
+  for (const i of order) {
+    $("name" + i).value = slots[i].name;
+    report(i);
+  }
   $("editor").showModal();
 };
-$("close").onclick = () => $("editor").close();
-$("side").onchange = pickSide;
-$("preset").onchange = () => {
-  const k = $("preset").value;
-  if (k !== "custom") $("source").value = sources[k];
-};
-$("source").oninput = () => ($("preset").value = "custom");
-$("file").onchange = async (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  if (f.size > 131072) {
-    $("hint").textContent = "文件超过 128 KiB";
-    return;
-  }
-  $("source").value = await f.text();
-  $("preset").value = "custom";
-};
-$("inspect").onclick = () => {
-  const i = +$("side").value;
-  $("debug").textContent =
-    "最近一次实际决策（非回看帧）\n" +
-    JSON.stringify(trace[i] || gameState.view(i), null, 2);
-};
-$("apply").onclick = () => {
-  const i = +$("side").value,
-    key = $("preset").value,
-    code = $("source").value;
-  if (!code.trim() || new Blob([code]).size > 131072) {
-    $("hint").textContent = "请提供非空且不超过 128 KiB 的脚本";
-    return;
-  }
-  slots[i] = {
-    key,
-    code,
-    name: key === "custom" ? "BOT " + (i ? "B" : "A") : key.toUpperCase(),
-  };
+function discard() {
+  drafts.forEach(cancelProbe);
+  drafts = [];
+}
+$("close").onclick = () => {
+  discard();
   $("editor").close();
-  load(seed);
 };
-$("export").onclick = () => {
-  const link = document.createElement("a");
-  link.download = "player-" + $("side").value + ".js";
-  link.href = URL.createObjectURL(
-    new Blob([$("source").value], { type: "text/javascript" }),
-  );
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+$("editor").oncancel = discard;
+$("apply").onclick = () => {
+  if (running || drafts.filter(ready).length < 2) return;
+  slots = drafts.map((d, i) => ({
+    id: i,
+    name: $("name" + i).value.trim() || defaultName(i),
+    code: ready(d) ? d.code : "",
+    key: ready(d) ? d.key : 0,
+    file: ready(d) ? d.file : "",
+  }));
+  discard();
+  $("editor").close();
+  season = null;
+  resetBoard();
 };
-document.onkeydown = (e) => {
-  if (
-    $("editor").open ||
-    ["SELECT", "INPUT", "BUTTON"].includes(e.target.tagName)
-  )
-    return;
-  if (e.code === "Space") {
-    e.preventDefault();
-    $("play").click();
+window.addEventListener("pagehide", () => {
+  discard();
+  dispose();
+  running = false;
+  sound.ctx?.suspend();
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) {
+    $("editor").close();
+    document.body.classList.remove("running");
+    season = null;
+    resetBoard();
   }
-};
-window.onpagehide = halt;
-theme();
-$("random").click();
+});
+resetBoard();
 requestAnimationFrame(loop);
 
-</script></html>
+    </script>
+  </body>
+</html>
