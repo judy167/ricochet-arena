@@ -1,6 +1,6 @@
 # 坦克大战 · Ricochet Arena
 
-[在线开赛](https://judy167.github.io/ricochet-arena/) · [离线单文件](https://github.com/judy167/ricochet-arena/releases/latest/download/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/main.zip) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md)
+[在线开赛](https://judy167.github.io/ricochet-arena/) · [离线单文件](https://github.com/judy167/ricochet-arena/releases/latest/download/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/main.zip) · [English](README.en.md) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md)
 
 **想参赛？** 让 AI 写一个 `bot.js`，交给主持人导入即可。不需要安装游戏、克隆仓库或修改网页。**想改游戏？** 直接看文末的[源码修改指南](#dev)。
 
