@@ -17,12 +17,12 @@ const traits = {
 };
 
 const ARENA_SKINS = [
-  { name: "深空实验室", bg: "#101e27", tile: "rgba(155,224,250,", grid: "#7cd8ff28", accent: "#51e6ba", wallA: "#475c6c", wallB: "#a2bccb", trim: "#7ce8ff" },
-  { name: "黑曜熔炉", bg: "#1b1416", tile: "rgba(255,175,130,", grid: "#ff9a5a26", accent: "#ff7968", wallA: "#4f3e42", wallB: "#9d8388", trim: "#ff8c42" },
-  { name: "极地冰库", bg: "#0f1b2b", tile: "rgba(160,218,255,", grid: "#74caff2a", accent: "#69bcff", wallA: "#415974", wallB: "#9dc5e2", trim: "#84e8ff" },
-  { name: "霓虹矩阵", bg: "#161128", tile: "rgba(210,160,255,", grid: "#c88cff2a", accent: "#d892ff", wallA: "#473b66", wallB: "#a391cf", trim: "#ff6be6" },
-  { name: "荒漠掩体", bg: "#1e1b13", tile: "rgba(245,220,160,", grid: "#ffd88426", accent: "#ffd060", wallA: "#5f5540", wallB: "#b8a682", trim: "#ffd060" },
-  { name: "翡翠雷达", bg: "#0e1f1b", tile: "rgba(145,245,210,", grid: "#5bf2bd28", accent: "#4de8a8", wallA: "#34594e", wallB: "#84baa7", trim: "#7cff9b" },
+  { name: "深空实验室", nameEn: "Deep Space Lab", bg: "#101e27", tile: "rgba(155,224,250,", grid: "#7cd8ff28", accent: "#51e6ba", wallA: "#475c6c", wallB: "#a2bccb", trim: "#7ce8ff" },
+  { name: "黑曜熔炉", nameEn: "Obsidian Forge", bg: "#1b1416", tile: "rgba(255,175,130,", grid: "#ff9a5a26", accent: "#ff7968", wallA: "#4f3e42", wallB: "#9d8388", trim: "#ff8c42" },
+  { name: "极地冰库", nameEn: "Polar Vault", bg: "#0f1b2b", tile: "rgba(160,218,255,", grid: "#74caff2a", accent: "#69bcff", wallA: "#415974", wallB: "#9dc5e2", trim: "#84e8ff" },
+  { name: "霓虹矩阵", nameEn: "Neon Matrix", bg: "#161128", tile: "rgba(210,160,255,", grid: "#c88cff2a", accent: "#d892ff", wallA: "#473b66", wallB: "#a391cf", trim: "#ff6be6" },
+  { name: "荒漠掩体", nameEn: "Dune Bunker", bg: "#1e1b13", tile: "rgba(245,220,160,", grid: "#ffd88426", accent: "#ffd060", wallA: "#5f5540", wallB: "#b8a682", trim: "#ffd060" },
+  { name: "翡翠雷达", nameEn: "Emerald Radar", bg: "#0e1f1b", tile: "rgba(145,245,210,", grid: "#5bf2bd28", accent: "#4de8a8", wallA: "#34594e", wallB: "#84baa7", trim: "#7cff9b" },
 ];
 
 const MASTERY_STACK = {lava:"burn", ice:"frost", storm:"shock"};
@@ -386,7 +386,7 @@ function effects(prev, now) {
     } else if (ev.type === "backstab") {
       particles(ev.x, ev.y, "#ffe066", 24, 56);
       addRing(ev.x, ev.y, "#ffe066", 46, 340, 3.6);
-      addPopup(ev.x, ev.y - 26, `背刺 -${ev.dmg}!`, "#ffe066");
+      addPopup(ev.x, ev.y - 26, T("backstab", ev.dmg), "#ffe066");
       sound.play("backstab");
     } else if (ev.type === "heal") {
       particles(ev.x, ev.y, "#5cff9d", 14, 34);
@@ -394,15 +394,15 @@ function effects(prev, now) {
       addPopup(ev.x, ev.y - 22, `+${ev.amount}`, "#5cff9d");
       sound.play("heal");
     } else if (ev.type === "panic") {
-      addPopup(ev.x, ev.y - 24, "恐慌！", "#ffba70");
+      addPopup(ev.x, ev.y - 24, T("panic"), "#ffba70");
       addRing(ev.x, ev.y, "#ff935b", 35, 300, 2.6);
     } else if (ev.type === "freeze") {
       particles(ev.x, ev.y, "#9befff", 18, 38);
       addRing(ev.x, ev.y, "#a5f3fc", 40, 340, 3.2);
-      addPopup(ev.x, ev.y - 24, "冻僵!", "#a5f3fc");
+      addPopup(ev.x, ev.y - 24, T("frozen"), "#a5f3fc");
       sound.play("freeze");
     } else if (ev.type === "ammo") {
-      const label = { fire: "火弹充能!", ice: "冰弹充能!", lightning: "雷弹充能!" }[ev.element];
+      const label = { fire: T("chargeLava"), ice: T("chargeIce"), lightning: T("chargeStorm") }[ev.element];
       const col = ELEM_COLOR[ev.element];
       particles(ev.x, ev.y, col, 18, 42);
       addRing(ev.x, ev.y, col, 44, 360, 3.2);
@@ -413,7 +413,7 @@ function effects(prev, now) {
       addRing(ev.x, ev.y, "#ffd060", 26, 260, 2);
     } else if (ev.type === "ult") {
       const uCol = ev.mastery === "lava" ? "#ff6b35" : ev.mastery === "ice" ? "#5ce1ff" : "#ffe156";
-      const uTxt = ev.mastery === "lava" ? "熔岩狂潮!" : ev.mastery === "ice" ? "极寒冰甲!" : "球形闪电!";
+      const uTxt = ev.mastery === "lava" ? T("ultLava") : ev.mastery === "ice" ? T("ultIce") : T("ultStorm");
       particles(ev.x, ev.y, uCol, 28, 62);
       addRing(ev.x, ev.y, uCol, 64, 420, 4);
       addPopup(ev.x, ev.y - 30, uTxt, uCol);
@@ -421,7 +421,7 @@ function effects(prev, now) {
     } else if (ev.type === "shatter") {
       particles(ev.x, ev.y, "#9befff", 34, 88);
       addRing(ev.x, ev.y, "#7beaff", ev.r || 175, 480, 4.5);
-      addPopup(ev.x, ev.y - 30, "冰甲碎裂!", "#9befff");
+      addPopup(ev.x, ev.y - 30, T("armorBreak"), "#9befff");
       sound.play("freeze");
     } else if (ev.type === "fireBomb") {
       particles(ev.x, ev.y, "#ff6b2b", 26, 72);
@@ -431,7 +431,7 @@ function effects(prev, now) {
       const dCol = ev.bomb ? "#ff9b42" : ev.elem ? ELEM_COLOR[ev.elem] : "#ffffff";
       addPopup(ev.x + (Math.random() - 0.5) * 14, ev.y - 20, `-${ev.dmg}`, dCol);
     } else if (ev.type === "escalation") {
-      addPopup(480, 42, `元素伤害 ×${ev.dmgScale.toFixed(2).replace(/\.?0+$/, "")}`, "#ffcf4a");
+      addPopup(480, 42, T("elemScale", ev.dmgScale.toFixed(2).replace(/\.?0+$/, "")), "#ffcf4a");
     }
   }
   if (bolts.length > 18) bolts = bolts.slice(-18);
