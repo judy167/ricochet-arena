@@ -2805,6 +2805,7 @@ function streamPlayer(ctx, output) {
     if (id < 0) return;
     if (!tracks.has(id)) {
       const audio = new Audio();
+      if (location.protocol !== "file:") audio.crossOrigin = "anonymous";
       audio.loop = true;
       audio.preload = "none";
       audio.src = "audio/" + scores[id].file + ".mp3";
@@ -2985,6 +2986,7 @@ const surfaceColors = {
 function loadMaterials() {
   return Promise.all(Object.entries(materialData).map(async ([name,url]) => {
     const img = new Image();
+    if (musicData === null && location.protocol !== "file:") img.crossOrigin = "anonymous";
     img.fetchPriority = "low";
     img.src = url;
     try {

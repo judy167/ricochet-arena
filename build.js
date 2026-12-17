@@ -26,7 +26,9 @@ function build(filename, html, materials, music) {
 // Keep the downloadable edition self-contained. The web edition only needs
 // the referee, bots and interface before the first round can start.
 build("index.html", template, materialData, musicData);
+// GitHack redirects images and audio to the original repository.
+const assets = "'self' https://raw.githubusercontent.com/judy167/ricochet-arena/";
 build("play.html",
-  template.replace("img-src data:;", "img-src data: 'self'; media-src 'self';"),
+  template.replace("img-src data:;", "img-src data: " + assets + "; media-src " + assets + ";"),
   Object.fromEntries(Object.keys(materialData).map(k => [k, "materials/" + k + ".webp"])),
   null);

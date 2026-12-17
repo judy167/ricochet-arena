@@ -71,6 +71,7 @@ function streamPlayer(ctx, output) {
     if (id < 0) return;
     if (!tracks.has(id)) {
       const audio = new Audio();
+      if (location.protocol !== "file:") audio.crossOrigin = "anonymous";
       audio.loop = true;
       audio.preload = "none";
       audio.src = "audio/" + scores[id].file + ".mp3";

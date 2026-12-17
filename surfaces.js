@@ -9,6 +9,7 @@ const surfaceColors = {
 function loadMaterials() {
   return Promise.all(Object.entries(materialData).map(async ([name,url]) => {
     const img = new Image();
+    if (musicData === null && location.protocol !== "file:") img.crossOrigin = "anonymous";
     img.fetchPriority = "low";
     img.src = url;
     try {
