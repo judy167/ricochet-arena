@@ -119,7 +119,7 @@ const sample = fs
       }
       return { repeat, hidden, canUse, armor };
     });
-    A.deepEqual(result, { repeat: true, hidden: true, canUse: true, armor: 200 });
+    A.deepEqual(result, { repeat: true, hidden: true, canUse: true, armor: 100 });
     A.deepEqual(errors, []);
     console.log(
       "README example, validation recovery, sparse seats, two workers, seed replay, cloak, ice armor and 11/21/31/51 overtime OK",

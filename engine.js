@@ -38,6 +38,7 @@ const RULES = Object.freeze({
   fireBombRadius: 100,
   firePoolRadius: 56,
   firePoolDuration: 10,
+  iceArmorCap: 100,
   iceArmorRegen: 0.05,
   iceArmorRegenInterval: 3,
   iceArmorParalyzeFactor: 0.4,
@@ -1132,7 +1133,7 @@ function game(map) {
           o.ultFireShots = 0;
           o.ammo.fire = Math.max(o.ammo.fire, R.ultFireDuration * 100);
         } else if (o.mastery === "ice") {
-          o.iceArmorHp = o.iceArmorMax = o.hp;
+          o.iceArmorHp = o.iceArmorMax = Math.min(o.hp, R.iceArmorCap);
           o.iceArmorTicks = 0;
           updateStatus(o);
         } else {

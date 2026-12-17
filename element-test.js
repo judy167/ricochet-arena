@@ -49,25 +49,29 @@ function castIce(hp, extra) {
   o.hp = hp;
   o.debuffs.frost.stacks = 6;
   g.step([{ult:true}]);
-  A.equal(o.iceArmorHp, hp);
-  A.equal(o.iceArmorMax, hp);
+  A.equal(o.iceArmorHp, Math.min(hp, 100));
+  A.equal(o.iceArmorMax, Math.min(hp, 100));
   return g;
 }
-const regen = castIce(125);
+const low = castIce(75);
+low.p[0].iceArmorHp = 60;
+low.p[0].hp = 150;
+tick(low, 29);
+A.equal(low.p[0].iceArmorHp, 63.75);
+const regen = castIce(200);
 const tank = regen.p[0];
-tank.iceArmorHp = 100;
-tank.hp = 150;
+tank.iceArmorHp = 80;
 tick(regen, 28); // 2.9 seconds since cast
-A.equal(tank.iceArmorHp, 100);
+A.equal(tank.iceArmorHp, 80);
 tick(regen, 1);
-A.equal(tank.iceArmorHp, 106.25); // 5% of 125, even after healing to 150 HP
+A.equal(tank.iceArmorHp, 85); // 5% of the capped armor, not the 200 HP
 tick(regen, 29);
-A.equal(tank.iceArmorHp, 106.25);
+A.equal(tank.iceArmorHp, 85);
 tick(regen, 1);
-A.equal(tank.iceArmorHp, 112.5);
-tank.iceArmorHp = 124;
+A.equal(tank.iceArmorHp, 90);
+tank.iceArmorHp = 99;
 tick(regen, 30);
-A.equal(tank.iceArmorHp, 125);
+A.equal(tank.iceArmorHp, 100);
 function burst(g) {
   const o = g.p[0];
   // Break at the very end of this step, before any shards have moved.

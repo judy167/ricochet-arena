@@ -97,7 +97,7 @@ for (const kind of ["burn", "shock", "frost"]) charged.p[0].debuffs[kind].stacks
 A(charged.view(0).me.ultReady);
 charged.step([{ ult: true }]);
 A.equal(charged.view(0).me.ultStacks, 0);
-A.equal(charged.p[0].iceArmorHp, 200);
+A.equal(charged.p[0].iceArmorHp, 100);
 console.log("Five stacks blocked, six of one element or mixed stacks consumed on cast");
 
 A.equal(RULES.panicChance, 0.1);
