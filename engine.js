@@ -38,7 +38,8 @@ const RULES = Object.freeze({
   fireBombRadius: 78,
   firePoolRadius: 56,
   firePoolDuration: 10,
-  iceArmorRegen: 0.1,
+  iceArmorRegen: 0.05,
+  iceArmorRegenInterval: 3,
   iceShardHp: 10,
   iceShardSpeedMult: 10,
   iceShardRadius: 2,
@@ -1318,7 +1319,7 @@ function game(map) {
             o.fleeTicks=0;
             pendingEvents.push({type:"panic",id:o.id,x:o.x,y:o.y});
           }
-          if (o.iceArmorHp > 0 && ++o.iceArmorTicks === 100) {
+          if (o.iceArmorHp > 0 && ++o.iceArmorTicks === R.iceArmorRegenInterval * 100) {
             o.iceArmorTicks = 0;
             o.iceArmorHp = Math.min(o.iceArmorMax, o.iceArmorHp + o.iceArmorMax * R.iceArmorRegen);
           }

@@ -57,11 +57,16 @@ const regen = castIce(125);
 const tank = regen.p[0];
 tank.iceArmorHp = 100;
 tank.hp = 150;
-tick(regen, 8);
+tick(regen, 28); // 2.9 seconds since cast
 A.equal(tank.iceArmorHp, 100);
 tick(regen, 1);
+A.equal(tank.iceArmorHp, 106.25); // 5% of 125, even after healing to 150 HP
+tick(regen, 29);
+A.equal(tank.iceArmorHp, 106.25);
+tick(regen, 1);
 A.equal(tank.iceArmorHp, 112.5);
-tick(regen, 20);
+tank.iceArmorHp = 124;
+tick(regen, 30);
 A.equal(tank.iceArmorHp, 125);
 function burst(g) {
   const o = g.p[0];
@@ -88,7 +93,7 @@ A.equal(regen.p[1].hp, 200 - damage);
 A.equal(regen.p[2].hp, 200);
 A.equal(regen.p[1].debuffs.freeze.timer, 0);
 A.equal(regen.p[1].debuffs.frost.stacks, 0);
-tick(regen, 14);
+tick(regen, 31); // Broken armor must stay at zero past the next interval
 A.equal(tank.iceArmorHp, 0);
 A.equal(regen.view(0).iceShards.length, 0);
 A.equal(regen.events.filter(e => e.type === "shatter").length, 1);
