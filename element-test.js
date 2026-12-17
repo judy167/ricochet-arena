@@ -47,7 +47,7 @@ function castIce(hp, extra) {
   const g = setup(["ice","lava","storm"], extra);
   const o = g.p[0];
   o.hp = hp;
-  o.debuffs.frost.stacks = 5;
+  o.debuffs.frost.stacks = 6;
   g.step([{ult:true}]);
   A.equal(o.iceArmorHp, hp);
   A.equal(o.iceArmorMax, hp);
@@ -121,7 +121,7 @@ A.equal(tip(4).x, 277);
 console.log("Head-on shards from different bursts both disappear at first contact");
 
 const storm = setup(["storm","lava","ice","storm"]);
-storm.p[0].debuffs.shock.stacks = storm.p[3].debuffs.shock.stacks = 5;
+storm.p[0].debuffs.shock.stacks = storm.p[3].debuffs.shock.stacks = 6;
 storm.step([{ult:true},{},{},{ult:true}]);
 tick(storm, 17);
 storm.step([], (...args) => {

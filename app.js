@@ -451,10 +451,10 @@ document.addEventListener("pointerdown",dismissOutside);
 document.addEventListener("focusin",dismissOutside);
 
 const legendItems = [
-  ["info", "#ffcf4a", "地形", "三域原地蔓延，交叠时效果叠加。每 10 秒持续伤害 ×1.5，最多 4 次"],
+  ["info", "#ffcf4a", "地形", "三域蔓延，可叠加。大招消耗三系合计 6 层。每 10 秒持续伤害 ×1.5，最多 4 次"],
   ["flame", "#ff6f2e", "火域", "灼烧，3 层获火弹。大招持续 10 秒，冷却 25 秒"],
   ["snowflake", "#5ce1ff", "冰域", "减速，3 层获冰弹。冰甲等于施放时生命，每 3 秒回原冰甲的 5%，破裂时射出冰锥"],
-  ["bolt", "#c785ff", "雷域", "禁射、感电，3 层获雷弹。三颗雷球每 2 秒瞬间连成三角闪电"],
+  ["bolt", "#c785ff", "雷域", "禁射、感电，3 层获近距离连锁雷弹。三颗雷球每 2 秒瞬间连成三角闪电"],
   ["cross", "#ff4d5a", "血包", "每10秒刷新，回复40生命值"],
   ["ghost", "#9bd6ff", "隐身", "近距背刺100%命中×1.95伤；受伤自动破隐"],
   ["shield-check", "#58f0c6", "护盾", "吸收65点伤害；击杀随机掉落敌方Buff"],

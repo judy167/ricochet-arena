@@ -10,7 +10,7 @@ function cast(seed, action = {}) {
   });
   const g = game(map);
   g.step([{mastery:"storm"},{mastery:"storm"},{mastery:"storm"}]);
-  g.p[0].debuffs.shock.stacks = 5;
+  g.p[0].debuffs.shock.stacks = 6;
   g.step([{ult:true, ...action}]);
   return g;
 }

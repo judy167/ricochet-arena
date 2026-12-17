@@ -23,23 +23,24 @@ const RULES = Object.freeze({
   debuffDuration: 5,
   slowFactor: 0.76,
   slowDuration: 1.8,
-  freezeChance: 0.08,
+  freezeChance: 0.06,
   freezeDuration: 1.6,
   paralyzeDuration: 1.25,
   panicChance: 0.1,
   panicDuration: 3,
-  // Elemental ultimates spend five stacks; cooldown starts on cast.
-  ultCost: 5,
+  // Elemental ultimates spend six stacks; cooldown starts on cast.
+  ultCost: 6,
   ultCooldown: Object.freeze({ lava: 25, storm: 25, ice: 30 }),
   ultFireDuration: 10,
   ultFireRateMult: 4.0,
   ultFireSpeedMult: 1.45,
-  fireBombMult: 2.0,
-  fireBombRadius: 78,
+  fireBombMult: 1.75,
+  fireBombRadius: 100,
   firePoolRadius: 56,
   firePoolDuration: 10,
   iceArmorRegen: 0.05,
   iceArmorRegenInterval: 3,
+  iceArmorParalyzeFactor: 0.4,
   iceShardHp: 10,
   iceShardSpeedMult: 10,
   iceShardRadius: 2,
@@ -49,7 +50,7 @@ const RULES = Object.freeze({
   stormBallLockRange: 108,
   stormBallSpeed: 42,
   stormBallMinGap: 400,
-  stormBallZapCd: 1.7,
+  stormBallZapCd: 1.5,
   stormBallDmgMult: 2.0,
   // Elemental ammo upgrade
   ammoTriggerStacks: 3,
@@ -61,7 +62,7 @@ const RULES = Object.freeze({
   elemSpeedMult: 1.5,
   elemRadiusMult: 1.3,
   elemAccBoost: 0.65,
-  chainRange: Infinity,
+  chainRange: 210,
   chainDecay: 0.54,
   chainMaxJumps: 99,
   // Buffs & medkit
@@ -139,12 +140,12 @@ function game(map) {
     fireMult: skin === 1 ? 1.52 : R.fireMult,
     fireDur: skin === 4 ? 1200 : R.ammoDuration * 100,
     frostDps: skin === 5 ? 2.0 : R.frostDps,
-    freezeChance: skin === 2 ? 0.12 : R.freezeChance,
+    freezeChance: skin === 2 ? 0.10 : R.freezeChance,
     slowMax: skin === 2 ? 240 : 180,
     iceDur: skin === 5 ? 1200 : R.ammoDuration * 100,
     shockDps: skin === 3 ? 1.5 : R.shockDps,
     paralyzeMax: skin === 3 ? 160 : 125,
-    chainRange: skin === 0 ? 210 : R.chainRange,
+    chainRange: skin === 0 ? 300 : R.chainRange,
     chainDecay: skin === 0 ? 0.62 : R.chainDecay,
   };
 
@@ -329,11 +330,11 @@ function game(map) {
       o.lock = 0;
       o.debuffs.freeze.timer = 0;
       o.debuffs.freeze.stacks = 0;
-      o.debuffs.paralyze.timer = 0;
-      o.debuffs.paralyze.stacks = 0;
+      const paralyze = o.debuffs.paralyze;
+      paralyze.timer = Math.min(paralyze.timer, Math.round(paralyze.max * R.iceArmorParalyzeFactor));
       o.debuffs.slow.timer = 0;
       o.debuffs.slow.stacks = 0;
-      o.locked = o.debuffs.panic.timer > 0;
+      o.locked = o.debuffs.panic.timer > 0 || o.debuffs.paralyze.timer > 0;
       return;
     }
     if (o.mastery === "storm") o.lock = 0;
@@ -365,7 +366,7 @@ function game(map) {
 
   function applyDebuff(o, kind, addStacks = 1, terrain = false) {
     if (o.hp <= 0 || (!terrain && immune(o,kind))) return;
-    if (o.iceArmorHp > 0 && (kind === "slow" || kind === "freeze" || kind === "paralyze")) return;
+    if (o.iceArmorHp > 0 && (kind === "slow" || kind === "freeze")) return;
     const d = o.debuffs[kind];
     if (!d) return;
     if (kind === "burn" && !d.stacks) o.burnClock = 0;
@@ -916,7 +917,7 @@ function game(map) {
   }
 
   function triggerChainLightning(startTarget, startIdx, ownerIdx, initialDmg) {
-    // Unlimited range global splash ordered from nearest to farthest from the primary hit target!
+    // Resolve targets by distance from the first hit, checking reach at each hop.
     const targets = [];
     for (let k = 0; k < p.length; k++) {
       if (k === startIdx || k === ownerIdx || p[k].hp <= 0 || p[k].mastery === "storm") continue;
@@ -929,6 +930,7 @@ function game(map) {
     for (let jump = 1; jump <= targets.length; jump++) {
       if (dmg < 0.5) break;
       const nxt = targets[jump - 1].tank;
+      if (distance(curr, nxt) > mod.chainRange) break;
       dealDamage(nxt, dmg);
       applyDebuff(nxt, "shock", 1);
       pendingEvents.push({
@@ -1059,7 +1061,7 @@ function game(map) {
           for (let k = 0; k < p.length; k++) {
             if (k === b.owner || k === idx || p[k].hp <= 0 || p[k].mastery === "lava") continue;
             if (distance(target, p[k]) <= R.fireBombRadius + R.radius) {
-              const splashDealt = dealDamage(p[k], finalDmg * 0.85);
+              const splashDealt = dealDamage(p[k], finalDmg);
               applyDebuff(p[k], "burn", 1);
               if (splashDealt > 0) {
                 pendingEvents.push({ type: "dmg", x: p[k].x, y: p[k].y, dmg: Math.round(splashDealt), elem: "fire", bomb: true });

@@ -84,7 +84,7 @@ const sample = fs
       g.step([{ mastery: "ice" }, { mastery: "storm" }]);
       g.p[1].cloak = 100;
       const hidden = g.view(0).foe === null && g.view(0).foes.length === 0;
-      g.p[0].debuffs.frost.stacks = 5;
+      g.p[0].debuffs.frost.stacks = 6;
       const canUse = g.view(0).me.ultReady;
       g.step([{ ult: true }, {}]);
       const armor = g.view(0).me.iceArmorHp;

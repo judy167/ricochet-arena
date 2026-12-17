@@ -31,7 +31,7 @@ A(gap>=302 && spawnGap>=126 && coords.size===500);
 console.log("500 layouts. Minimum zone / spawn spacing",gap,spawnGap);
 const g=game(arena(73));
 g.step([{mastery:"ice"},{}]);
-g.p[0].debuffs.frost.stacks=5;
+g.p[0].debuffs.frost.stacks=6;
 g.step([{ult:true},{}]);
 A.equal(g.view(0).me.iceArmorHp,RULES.hp);
 A.equal(g.view(0).me.iceArmorMax,RULES.hp);

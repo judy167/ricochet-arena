@@ -66,10 +66,16 @@ for (const [kind, k, cd] of cases) {
   const o = g.p[0];
   g.step([{ mastery: kind }]);
   o.debuffs[k].stacks = 5;
+  A(!g.view(0).me.ultReady);
+  g.step([{ ult: true }]);
+  A.equal(g.view(0).me.ultCd, 0);
+  A.equal(g.view(0).me.ultStacks, 5);
+  o.debuffs[k].stacks = 6;
   A(g.view(0).me.ultReady);
   g.step([{ ult: true }]);
   A.equal(g.view(0).me.ultCd, cd - 0.1);
   A(!g.view(0).me.ultReady);
+  A.equal(g.view(0).me.ultStacks, 0);
   // Release the persistent armor early to isolate the timer from the active effect.
   o.iceArmorHp = 0;
   for (let t = 1; t < cd * 10; t++) {
@@ -84,6 +90,15 @@ for (const [kind, k, cd] of cases) {
   A.equal(g.view(0).me.ultCd, cd - 0.1);
 }
 console.log("Fire 25s, storm 25s, ice 30s: exact cooldown and repeat cast OK");
+
+const charged = setup();
+charged.step([{ mastery: "ice" }]);
+for (const kind of ["burn", "shock", "frost"]) charged.p[0].debuffs[kind].stacks = 2;
+A(charged.view(0).me.ultReady);
+charged.step([{ ult: true }]);
+A.equal(charged.view(0).me.ultStacks, 0);
+A.equal(charged.p[0].iceArmorHp, 200);
+console.log("Five stacks blocked, six of one element or mixed stacks consumed on cast");
 
 A.equal(RULES.panicChance, 0.1);
 function burning(seed, mastery = "storm") {
@@ -192,7 +207,7 @@ for (const element of ["lava", "ice", "storm"]) {
     A(!caster.debuffs.freeze.timer);
     A.equal(caster.hp, 200);
   } else {
-    caster.debuffs.shock.stacks = 5;
+    caster.debuffs.shock.stacks = 6;
     g.step([{ ult: true }]);
     tick(g, 95);
     A.equal(victim.hp, 180);
