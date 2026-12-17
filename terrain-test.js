@@ -33,8 +33,8 @@ const g=game(arena(73));
 g.step([{mastery:"ice"},{}]);
 g.p[0].debuffs.frost.stacks=5;
 g.step([{ult:true},{}]);
-A.equal(g.view(0).me.iceArmorHp,50);
-A.equal(RULES.iceArmorHp,50);
+A.equal(g.view(0).me.iceArmorHp,RULES.hp);
+A.equal(g.view(0).me.iceArmorMax,RULES.hp);
 const ids=g.zones.map(z=>[z.type,z.seed,z.cx,z.cy]);
 while(g.time<2100) {
   const done=g.step([],(_,b,i,t,events,zones)=>{

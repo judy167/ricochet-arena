@@ -185,6 +185,7 @@ function resetBoard() {
   sparks = [];
   rings = [];
   bolts = [];
+  shardFlashes.clear();
   popups = [];
   treadMarks = [];
   prevTankPos = [];
@@ -310,6 +311,7 @@ function loop(now) {
       sparks.length ||
       rings.length ||
       bolts.length ||
+      shardFlashes.size ||
       popups.length ||
       (!reduced.matches && now - lastPaint >= 50))
   ) {
@@ -450,9 +452,9 @@ document.addEventListener("focusin",dismissOutside);
 
 const legendItems = [
   ["info", "#ffcf4a", "地形", "三域原地蔓延，交叠时效果叠加。每 10 秒持续伤害 ×1.5，最多 4 次"],
-  ["flame", "#ff6f2e", "火域", "持续灼烧，叠满 3 层获得火弹"],
-  ["snowflake", "#5ce1ff", "冰域", "降低移速，3 层获冰弹。极寒冰甲吸收 50 点伤害"],
-  ["bolt", "#c785ff", "雷域", "无法射击+雷伤，3层获雷弹（麻痹+连锁闪电）"],
+  ["flame", "#ff6f2e", "火域", "灼烧，3 层获火弹。大招持续 10 秒，冷却 25 秒"],
+  ["snowflake", "#5ce1ff", "冰域", "减速，3 层获冰弹。冰甲等于当前生命，每秒回 10%，破裂时射出冰锥"],
+  ["bolt", "#c785ff", "雷域", "禁射、感电，3 层获雷弹。三颗雷球每 2 秒瞬间连成三角闪电"],
   ["cross", "#ff4d5a", "血包", "每10秒刷新，回复40生命值"],
   ["ghost", "#9bd6ff", "隐身", "近距背刺100%命中×1.95伤；受伤自动破隐"],
   ["shield-check", "#58f0c6", "护盾", "吸收65点伤害；击杀随机掉落敌方Buff"],

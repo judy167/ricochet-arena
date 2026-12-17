@@ -280,6 +280,7 @@ function paintWalls(c,map,theme) {
 let sparks = [],
   rings = [],
   bolts = [],
+  shardFlashes = new Map(),
   popups = [],
   kicks = [],
   flash = [],
@@ -372,7 +373,13 @@ function effects(prev, now) {
     }
   }
   for (const ev of now.events || []) {
-    if (ev.type === "lightning") {
+    if (ev.type === "iceShard") {
+      // Keep the last visible tip even when playback skips several simulation ticks.
+      shardFlashes.set(ev.id, { ...ev, t });
+    } else if (ev.type === "stormLink") {
+      bolts.push({ ...ev, t, life: 155 });
+      if (ev.first) sound.play("lightning");
+    } else if (ev.type === "lightning") {
       bolts.push({ x1: ev.x1, y1: ev.y1, x2: ev.x2, y2: ev.y2, t, life: 320 });
       particles(ev.x2, ev.y2, "#dfadff", 10, 30);
       addRing(ev.x2, ev.y2, "#c785ff", 30, 240, 2.6);
@@ -419,8 +426,7 @@ function effects(prev, now) {
       addPopup(ev.x, ev.y - 30, uTxt, uCol);
       sound.play("ammo");
     } else if (ev.type === "shatter") {
-      particles(ev.x, ev.y, "#9befff", 34, 88);
-      addRing(ev.x, ev.y, "#7beaff", ev.r || 175, 480, 4.5);
+      particles(ev.x, ev.y, "#9befff", 16, 38);
       addPopup(ev.x, ev.y - 30, "冰甲碎裂!", "#9befff");
       sound.play("freeze");
     } else if (ev.type === "fireBomb") {
@@ -482,8 +488,40 @@ function drawBallLightnings(c, balls, now) {
   }
 }
 
-function drawLightningBolt(c, x1, y1, x2, y2, alpha) {
-  const segs = 6;
+function drawIceShards(c, now) {
+  for (const [id, tip] of shardFlashes) {
+    const fade = Math.max(0, now - tip.t) / 95;
+    if (fade >= 1) { shardFlashes.delete(id); continue; }
+    c.save();
+    c.translate(tip.x, tip.y);
+    c.rotate(tip.angle);
+    c.globalAlpha = 1 - fade;
+    if (!reduced.matches) {
+      const tail = c.createLinearGradient(-65, 0, -15, 0);
+      tail.addColorStop(0, "#49cfff00");
+      tail.addColorStop(1, "#7beaffaa");
+      c.fillStyle = tail;
+      c.beginPath();
+      c.moveTo(-65, 0);
+      c.lineTo(-17, -3);
+      c.lineTo(-17, 3);
+      c.fill();
+    }
+    // Two facets share a bright, needle-like tip.
+    for (const side of [-1, 1]) {
+      c.fillStyle = side < 0 ? "#e1fcff" : "#48caff";
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(-21, side * 4);
+      c.lineTo(-17, 0);
+      c.fill();
+    }
+    c.restore();
+  }
+}
+
+function drawLightningBolt(c, x1, y1, x2, y2, alpha, link) {
+  const segs = link ? Math.max(6, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 21)) : 6;
   const dx = x2 - x1,
     dy = y2 - y1;
   const len = Math.hypot(dx, dy) || 1;
@@ -496,7 +534,7 @@ function drawLightningBolt(c, x1, y1, x2, y2, alpha) {
   c.moveTo(x1, y1);
   for (let i = 1; i < segs; i++) {
     const t = i / segs;
-    const jitter = Math.sin(i * 23.1 + alpha * 42) * 14;
+    const jitter = Math.sin(i * 23.1 + alpha * 42) * (link ? 4 : 14);
     c.lineTo(x1 + dx * t + nx * jitter, y1 + dy * t + ny * jitter);
   }
   c.lineTo(x2, y2);
@@ -605,7 +643,7 @@ function drawBodyBuffsAndDebuffs(c, o, now) {
   }
 
   if (o.iceArmorHp > 0) {
-    const ratio = Math.max(0.25, o.iceArmorHp / (o.iceArmorMax || RULES.iceArmorHp));
+    const ratio = Math.max(0.25, o.iceArmorHp / (o.iceArmorMax || o.iceArmorHp));
     circle(c, 0, 0, 26 + pulse * 1.2, `rgba(110,235,255,${0.2 + 0.18 * ratio})`);
     c.save();
     c.rotate(-spin * 0.4);
@@ -892,10 +930,11 @@ function draw(map, f, now = performance.now()) {
     c.restore();
   }
 
+  drawIceShards(c, now);
   bolts = bolts.filter((bt) => now - bt.t < bt.life);
   for (let li = 0; li < bolts.length; li++) {
     const bt = bolts[li];
-    drawLightningBolt(c, bt.x1, bt.y1, bt.x2, bt.y2, 1 - (now - bt.t) / bt.life);
+    drawLightningBolt(c, bt.x1, bt.y1, bt.x2, bt.y2, 1 - (now - bt.t) / bt.life, bt.type === "stormLink");
   }
 
   sparks = sparks.filter((s) => now - s.t < s.life);
