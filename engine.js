@@ -39,7 +39,7 @@ const RULES = Object.freeze({
   firePoolRadius: 56,
   firePoolDuration: 10,
   iceArmorCap: 100,
-  iceArmorRegen: 0.05,
+  iceArmorRegen: 0.10,
   iceArmorRegenInterval: 3,
   iceArmorParalyzeFactor: 0.4,
   iceShardHp: 10,

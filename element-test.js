@@ -57,18 +57,18 @@ const low = castIce(75);
 low.p[0].iceArmorHp = 60;
 low.p[0].hp = 150;
 tick(low, 29);
-A.equal(low.p[0].iceArmorHp, 63.75);
+A.equal(low.p[0].iceArmorHp, 67.5);
 const regen = castIce(200);
 const tank = regen.p[0];
 tank.iceArmorHp = 80;
 tick(regen, 28); // 2.9 seconds since cast
 A.equal(tank.iceArmorHp, 80);
 tick(regen, 1);
-A.equal(tank.iceArmorHp, 85); // 5% of the capped armor, not the 200 HP
+A.equal(tank.iceArmorHp, 90); // 10% of the capped armor
 tick(regen, 29);
-A.equal(tank.iceArmorHp, 85);
-tick(regen, 1);
 A.equal(tank.iceArmorHp, 90);
+tick(regen, 1);
+A.equal(tank.iceArmorHp, 100);
 tank.iceArmorHp = 99;
 tick(regen, 30);
 A.equal(tank.iceArmorHp, 100);
