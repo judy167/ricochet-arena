@@ -143,7 +143,7 @@ function decide(s, m) {
 
 ### 构建与验收
 
-在仓库根目录运行。配乐《破晓行军》（152 BPM）和《追光疾驰》（164 BPM）均不使用鼓组，按地图切换，回到同一曲目时续播。音频文件已在 `audio/` 中，可选用 Python、NumPy、SciPy 与 SoundFile 运行 `python audio/render.py` 重新生成。仅构建不需要 npm 依赖，`build.js` 会把代码和纹理嵌入单文件网页。浏览器测试需要 Chrome；如果不在默认位置，设置 `CHROME` 环境变量为浏览器可执行文件路径。
+在仓库根目录运行。配乐《破晓行军》（152 BPM）和《追光疾驰》（164 BPM）均不使用鼓组，按地图切换，回到同一曲目时续播。音频文件已在 `audio/` 中，可选用 Python、NumPy、SciPy 与 SoundFile 运行 `python audio/render.py` 重新生成。构建不需要 npm 依赖。`node build.js` 同时生成两个入口。离线版 `index.html` 内嵌全部资源，可以单独保存。在线版 `play.html` 先启动游戏，再加载贴图，开启音乐后按需播放当前曲目。部署在线版时保留同目录的 `materials/` 和 `audio/`。浏览器测试需要 Chrome；如果不在默认位置，设置 `CHROME` 环境变量为浏览器可执行文件路径。
 
 ```sh
 node build.js

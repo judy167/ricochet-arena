@@ -7,6 +7,7 @@ const scores = [
 const skinScore = [1, 0, 1, 1, 0, 0];
 
 function scorePlayer(ctx, output) {
+  if (musicData === null) return streamPlayer(ctx, output);
   const buffers = new Map();
   const offsets = [0, 0];
   let wanted = -1, current = null, request = 0;
@@ -53,6 +54,37 @@ function scorePlayer(ctx, output) {
       if (token === request) { wanted = -1; fadeOut(); }
       console.warn("配乐解码失败", error);
     }
+  }
+  return { select, get track() { return current ? scores[current.id].name : null; } };
+}
+
+// The web build streams only the selected track through the same volume bus.
+// Pausing preserves the position and avoids downloading the other track.
+function streamPlayer(ctx, output) {
+  const tracks = new Map();
+  let current = null;
+  function select(skin, active) {
+    const id = active ? (skinScore[skin] ?? 0) : -1;
+    if (current?.id === id) return;
+    if (current) current.audio.pause();
+    current = null;
+    if (id < 0) return;
+    if (!tracks.has(id)) {
+      const audio = new Audio();
+      audio.loop = true;
+      audio.preload = "none";
+      audio.src = "audio/" + scores[id].file + ".mp3";
+      ctx.createMediaElementSource(audio).connect(output);
+      tracks.set(id, { id, audio });
+    }
+    const next = tracks.get(id);
+    current = next;
+    next.audio.play().catch(error => {
+      if (error.name === "AbortError" || current !== next) return;
+      console.warn("配乐加载失败", error);
+      current = null;
+      tracks.delete(id);
+    });
   }
   return { select, get track() { return current ? scores[current.id].name : null; } };
 }

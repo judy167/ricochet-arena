@@ -622,4 +622,8 @@ window.addEventListener("pageshow", (e) => {
 resetBoard();
 requestAnimationFrame(loop);
 
-loadMaterials();
+if (musicData === null) {
+  window.addEventListener("load", () => setTimeout(loadMaterials, 0), { once: true });
+} else {
+  loadMaterials();
+}
