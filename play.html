@@ -4606,7 +4606,6 @@ async function choose(i, key, file) {
   if (!d.busy) return;
   let probe;
   try {
-    if (file && file.size > 131072) throw Error("文件超过 128 KiB");
     const presetObj = PRESETS.find((p) => p.key === key);
     const code = file ? await file.text() : sources[presetObj.id];
     if (rev !== d.rev) return;

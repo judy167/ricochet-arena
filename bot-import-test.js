@@ -45,14 +45,16 @@ const sample = fs
       ["function decide(){return {}}", "有限"],
       ["function decide(){while(true){}}", "超时"],
       ["function decide(s){return {dx:s.foe.x,dy:0,angle:0,fire:false}}", "TypeError"],
-      [" ".repeat(131073), "128"],
+      [" ".repeat(131073), "脚本为空"],
     ]) {
       await upload(3, src);
       await wait(3, expected);
       A(await p.isDisabled("#apply"));
       A.equal(await p.inputValue("#name2"), "蓝莓");
     }
-    await upload(3, sample);
+    // Put the entry point after the padding to catch rejection or truncation.
+    const largeScript = "/*" + "x".repeat(1024 * 1024) + "*/\n" + sample;
+    await upload(3, largeScript);
     await wait(3, "导入成功");
     A(await p.isEnabled("#apply"));
     await p.click("#apply");
