@@ -13,7 +13,7 @@ const gameCode =
   "const sources=" +
   JSON.stringify(sources).replaceAll("<", "\\u003c") +
   ";\n" +
-  ["arena.js", "engine.js", "series.js", "icons.js", "music.js", "sound.js", "surfaces.js", "draw.js", "runner.js", "app.js"]
+  ["i18n.js", "arena.js", "engine.js", "series.js", "icons.js", "music.js", "sound.js", "surfaces.js", "draw.js", "runner.js", "app.js"]
     .map(read)
     .join("\n");
 const template = read("template.html");

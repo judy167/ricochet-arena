@@ -150,6 +150,27 @@
       width: 40px;
       padding: 0;
     }
+    /* interface-language switch: two chips at the top of the rules popover.
+       It lives here because the header row is already full at 320px width
+       (controls-test asserts no overflow there), and a reader who cannot read
+       Chinese is going to open the rules panel first anyway. */
+    #langRow {
+      display: flex;
+      gap: 6px;
+      margin: 0 0 10px;
+      padding: 0 0 10px;
+      border-bottom: 1px solid #354a60;
+    }
+    #langRow button {
+      height: 26px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 750;
+    }
+    #langRow button[aria-pressed="true"] {
+      color: var(--gold);
+      border-color: var(--gold);
+    }
     .primary {
       background: linear-gradient(180deg, #ffe27a, var(--gold));
       color: var(--ink);
@@ -827,18 +848,65 @@
       .actions {--button:28px;gap:3px}
       .actions .speed {font-size:11px}
     }
+    #pausePill {white-space:nowrap;max-width:98%}
+    html:lang(en) #pausePill {letter-spacing:.02em;font-size:12px}
+    html:lang(en) .gRow {grid-template-columns:22px 76px 1fr}
+    html:lang(en) h1 {letter-spacing:0;font-size:clamp(15px,2cqw,21px);white-space:nowrap}
+    html:lang(en) #round {gap:9px;font-size:clamp(13px,1.55cqw,17px)}
+    html:lang(en) #round .boost {font-size:12px}
+    html:lang(en) #round .mapName {letter-spacing:0}
+    @container (max-width:970px) {
+      html:lang(en) h1 canvas {display:none}
+      html:lang(en) .ammoTags em:not(:first-child) {display:none}
+      html:lang(en) .group button {padding:0 7px;font-size:12px}
+      html:lang(en) #round .boost :is(b,.divider) {display:none}
+      html:lang(en) #round .boost {gap:3px}
+    }
+    @container (max-width:800px) {
+      html:lang(en) #round .boost {font-size:11px}
+      html:lang(en) #edit svg {display:none}
+      html:lang(en) #counts button {padding:0 4px}
+    }
+    @container (max-width:500px) {
+      html:lang(en) #round {gap:5px;font-size:12px}
+      html:lang(en) #round .counter {gap:3px;font-size:11px}
+      html:lang(en) #round .counter + .mapName {padding-left:5px}
+      html:lang(en) #counts button {font-size:11px;padding:0 3px}
+      html:lang(en) #edit, html:lang(en) #start {font-size:12px;padding:0 6px;min-width:0}
+      html:lang(en) .ammoTags {display:none}
+    }
+    @container (max-width:430px) {
+      html:lang(en) #round .mapName {max-width:38cqw;overflow:hidden;text-overflow:ellipsis}
+      html:lang(en) #round .boost {min-width:0}
+      html:lang(en) #round .detail {overflow:hidden;text-overflow:ellipsis}
+      html:lang(en) .options button {font-size:11px;padding:0 2px}
+    }
+    @container (max-width:365px) {
+      html:lang(en) h1 {font-size:14px}
+      html:lang(en) #counts button {font-size:10px;padding:0 2px}
+      html:lang(en) #round .boost {font-size:10px}
+    }
+    @media (max-height:620px) and (min-width:540px) and (max-width:720px) {
+      html:lang(en) h1 canvas {display:block}
+      html:lang(en) h1 span {display:none}
+      html:lang(en) #round {gap:5px;font-size:12px}
+      html:lang(en) #round .counter {gap:3px;font-size:11px}
+      html:lang(en) #round .counter + .mapName {padding-left:5px}
+      html:lang(en) #round .boost {font-size:10px}
+      html:lang(en) #counts button {padding:0 2px;font-size:10px}
+    }
   </style>
   <body>
     <main>
       <header>
         <h1>
-          <canvas id="mark" width="100" height="100" aria-hidden="true"></canvas>坦克大战
+          <canvas id="mark" width="100" height="100" aria-hidden="true"></canvas><span data-i18n="brand">坦克大战</span>
         </h1>
         <div id="round"></div>
         <div class="actions">
-          <label class="speed" title="比赛速度">
+          <label class="speed" data-i18n-title="speedLabel" title="比赛速度">
             <span id="speedText" aria-hidden="true">1×</span>
-            <select id="speed" aria-label="比赛速度">
+            <select id="speed" data-i18n-aria="speedLabel" aria-label="比赛速度">
               <option value="0.5">0.5×</option>
               <option value="1" selected>1×</option>
               <option value="2">2×</option>
@@ -847,54 +915,58 @@
             </select>
           </label>
           <button id="pause" class="square" aria-pressed="false" disabled></button>
-          <button id="guideBtn" class="square" title="规则说明" aria-label="规则说明" aria-controls="guidePop" aria-expanded="false"></button>
-          <button id="settingsBtn" class="square" title="设置" aria-label="设置" aria-controls="settingsPanel" aria-expanded="false"></button>
-          <section id="settingsPanel" aria-label="设置" hidden>
+          <button id="guideBtn" data-i18n-aria="guide" data-i18n-title="guide" class="square" title="规则说明" aria-label="规则说明" aria-controls="guidePop" aria-expanded="false"></button>
+          <button id="settingsBtn" data-i18n-aria="settings" data-i18n-title="settings" class="square" title="设置" aria-label="设置" aria-controls="settingsPanel" aria-expanded="false"></button>
+          <section id="settingsPanel" data-i18n-aria="settings" aria-label="设置" hidden>
             <button id="musicMute" aria-label="恢复背景音乐" aria-pressed="true"></button>
-            <input type="range" id="musicVolume" aria-label="背景音乐" min="0" max="100" value="0">
+            <input type="range" id="musicVolume" data-i18n-aria="music" aria-label="背景音乐" min="0" max="100" value="0">
             <button id="effectsMute" aria-label="静音音效"></button>
-            <input type="range" id="effectsVolume" aria-label="音效" min="0" max="100" value="50">
+            <input type="range" id="effectsVolume" data-i18n-aria="effects" aria-label="音效" min="0" max="100" value="50">
             <button id="fullscreen" aria-label="全屏"></button>
           </section>
         </div>
         <div id="guidePop" hidden>
+          <div id="langRow" role="group" aria-label="界面语言" data-i18n-aria="langGroup">
+            <button id="langZh" data-lang="zh" aria-pressed="true">中文</button>
+            <button id="langEn" data-lang="en" aria-pressed="false">English</button>
+          </div>
           <div id="guideList"></div>
         </div>
       </header>
       <div class="hud" id="north"></div>
       <div id="stage">
-        <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地"></canvas>
-        <div id="pausePill" hidden>已暂停 · 按空格继续</div>
+        <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地" data-i18n-aria="arenaLabel"></canvas>
+        <div id="pausePill" hidden data-i18n="pausedPill">已暂停 · 按空格继续</div>
         <div id="banner" role="status" hidden><div id="headline"></div></div>
       </div>
       <div class="hud" id="south">
         <div id="matchControls">
-          <button id="restart" type="button" title="重新开始比赛" aria-label="重新开始比赛"></button>
-          <button id="stop" type="button" title="停止比赛并返回设置" aria-label="停止比赛并返回设置"></button>
+          <button id="restart" data-i18n-aria="restartTitle" data-i18n-title="restartTitle" type="button" title="重新开始比赛" aria-label="重新开始比赛"></button>
+          <button id="stop" data-i18n-aria="stopTitle" data-i18n-title="stopTitle" type="button" title="停止比赛并返回设置" aria-label="停止比赛并返回设置"></button>
         </div>
       </div>
       <footer>
-        <div class="group" id="counts" role="group" aria-label="比赛局数">
-          <button data-count="11" aria-pressed="true">11 局</button
-          ><button data-count="21" aria-pressed="false">21 局</button
-          ><button data-count="31" aria-pressed="false">31 局</button
-          ><button data-count="51" aria-pressed="false">51 局</button>
+        <div class="group" id="counts" role="group" aria-label="比赛局数" data-i18n-aria="gamesGroup">
+          <button data-count="11" aria-pressed="true" data-i18n="gamesCount">11 局</button
+          ><button data-count="21" aria-pressed="false" data-i18n="gamesCount">21 局</button
+          ><button data-count="31" aria-pressed="false" data-i18n="gamesCount">31 局</button
+          ><button data-count="51" aria-pressed="false" data-i18n="gamesCount">51 局</button>
         </div>
-        <label class="seedBox" id="seedBox" title="输入自定义裁判种子/赛盐可完全复现整组系列赛；留空则每局真随机"><input id="seedInput" type="text" maxlength="32" placeholder="裁判种子(留空随机)" aria-label="裁判种子" /></label>
-        <button id="edit" aria-label="导入选手">导入选手</button>
-        <button id="start" class="primary">开始比赛</button>
+        <label class="seedBox" id="seedBox" data-i18n-title="seedHint" title="输入自定义裁判种子/赛盐可完全复现整组系列赛；留空则每局真随机"><input id="seedInput" data-i18n-aria="refSeedLabel" data-i18n-ph="seedPlaceholder" type="text" maxlength="32" placeholder="裁判种子(留空随机)" aria-label="裁判种子" /></label>
+        <button id="edit" data-i18n-aria="importBots" aria-label="导入选手"><span data-i18n="importBots">导入选手</span></button>
+        <button id="start" class="primary"><span data-i18n="start">开始比赛</span></button>
       </footer>
     </main>
 
     <dialog id="editor" aria-labelledby="rosterTitle">
       <div class="modalHead">
-        <h2 id="rosterTitle">导入选手</h2>
-        <button class="square" id="close" aria-label="取消"></button>
+        <h2 id="rosterTitle" data-i18n="rosterTitle">导入选手</h2>
+        <button class="square" id="close" aria-label="取消" data-i18n-aria="cancel"></button>
       </div>
       <div id="seats"></div>
       <div class="modalFoot">
         <span id="ready" aria-live="polite"></span
-        ><button id="apply" class="primary" disabled>完成导入</button>
+        ><button id="apply" class="primary" disabled data-i18n="applyBots">完成导入</button>
       </div>
     </dialog>
 

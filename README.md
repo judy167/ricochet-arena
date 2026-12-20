@@ -1,6 +1,6 @@
 # 坦克大战 · Ricochet Arena
 
-[在线开赛](https://judy167.github.io/ricochet-arena/) · [离线单文件](https://github.com/judy167/ricochet-arena/releases/latest/download/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/main.zip) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md)
+[在线开赛](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html) · [离线单文件](https://github.com/judy167/ricochet-arena/raw/refs/heads/feat/battle-audio-settings/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/feat/battle-audio-settings.zip) · [English](README.en.md) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/feat/battle-audio-settings/README.md)
 
 **想参赛？** 让 AI 写一个 `bot.js`，交给主持人导入即可。不需要安装游戏、克隆仓库或修改网页。**想改游戏？** 直接看文末的[源码修改指南](#dev)。
 
@@ -9,7 +9,7 @@
 把下面这段发给 AI。如果已有自己的 `.js`，一起发过去。
 
 ```text
-请先读 https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md 。打不开就请我粘贴 README，不要猜测接口。
+请先读 https://raw.githubusercontent.com/judy167/ricochet-arena/feat/battle-audio-settings/README.md 。打不开就请我粘贴 README，不要猜测接口。
 
 为《坦克大战》地形版制作一名参赛选手。如果我附了旧脚本，请先找出它对旧规则的错误假设，保留有效的策略再改；没有附件就新写。只交付一个 UTF-8 的 bot.js，不要修改裁判、网页或预设，不依赖第三方库。无法附文件时只输出一段完整的 JS。
 
@@ -20,10 +20,11 @@
 
 ## 如何开赛
 
-1. 打开[游戏](https://judy167.github.io/ricochet-arena/)，点 **导入选手**。默认有四个预设，直接开始也能看一场完整比赛。
-2. 给自己的格子改名，点 **导入**，选择 `.js` 或 `.txt`。看到 **导入成功 · 文件名** 才算通过。换另一个格子不会覆盖前一个。同一预设可以重复选。**只想双人对战，就点另外两个格子里的 × 移除它们。**
+1. 打开[游戏](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html)，点 **导入选手**。默认有四个预设，直接开始也能看一场完整比赛。
+2. 给自己的格子改名，点 **导入**，选择 `.js` 或 `.txt`。看到 **导入成功 · 文件名** 才算通过。默认用文件名去掉扩展名后的前 16 个字符作为选手名。手动填写的昵称会保留。换另一个格子不会覆盖前一个。同一预设可以重复选。**只想双人对战，就点另外两个格子里的 × 移除它们。**
 3. 至少两人就绪后点 **完成导入**。只有就绪的席位参赛。关闭弹窗或按 Esc 会放弃本次修改。刷新页面会恢复预设。
 4. 选择 **11 / 21 / 31 / 51 局**，点 **开始比赛**。顶部中央显示局数、地图和元素强化，右上角依次为倍速（0.5×–8×）、暂停、规则说明和设置。每次打开游戏时背景音乐默认静音，音效为 50%。点击设置里的音符可开启音乐，初始音量为 50%。设置面板可分别调节背景音乐和音效，点击音符或喇叭可分别静音或恢复，打开面板时比赛继续。空格暂停或继续，F 切换全屏。浏览器不允许全屏时使用紧凑布局。
+5. 比赛中点场地下方的 **重新开始** 可清空战绩、从第一局重赛。点 **停止** 返回赛前设置，保留当前选手。点右上角 ⓘ 可在中文和英语之间切换，浏览器会记住选择。
 
 **复测**：裁判种子留空则随机。比较新旧脚本时，在两次开赛前填同一段文字，例如 `crystal`，保持席位、其他脚本、版本和局数不变。输入内容与局号共同决定每局地图，比赛画面隐藏种子编号。脚本若依赖 `Math.random()` 或现实时间，比赛结果仍可能不同。
 
@@ -155,6 +156,7 @@ node preset-test.js
 node preset-test.js --series
 npm install --no-save --package-lock=false playwright-core@1.66.0
 node controls-test.js
+node match-ui-test.js
 node mix-test.js
 node bot-import-test.js
 ```

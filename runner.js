@@ -5,12 +5,12 @@ function runner(code, label) {
  const __memory={};
  self.onmessage=({data:{s,seq}})=>{
   try{const a=__brain(s,__memory);
-   if(!a||![a.dx,a.dy,a.angle].every(Number.isFinite)||![true,false,0,1].includes(a.fire))throw Error('应返回有限的 dx, dy, angle 和布尔 fire');
+   if(!a||![a.dx,a.dy,a.angle].every(Number.isFinite)||![true,false,0,1].includes(a.fire))throw Error(${JSON.stringify(T("runnerBad"))});
    self.postMessage({seq,dx:a.dx,dy:a.dy,angle:a.angle,fire:!!a.fire,mastery:a.mastery,ult:!!a.ult});
   }catch(e){self.postMessage({seq,error:String(e).slice(0,200)})}
  };`;
   const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  const unavailable = "当前环境无法启动独立脚本，请用浏览器打开游戏";
+  const unavailable = T("runnerNoWorker");
   let w;
   try {
     w = new Worker(url);
@@ -34,7 +34,7 @@ function runner(code, label) {
     e.preventDefault();
     if (!e.message) return fail(unavailable);
     const line = Number.isFinite(e.lineno) && e.lineno > 0 ? " L" + Math.max(1, e.lineno - 2) : "";
-    fail("脚本错误" + line + ": " + e.message);
+    fail(T("runnerError") + line + ": " + e.message);
   };
   w.onmessage = ({ data: d }) => {
     if (!waiting || d?.seq !== seq) return;
@@ -47,13 +47,13 @@ function runner(code, label) {
     ask(s) {
       return new Promise((resolve, reject) => {
         if (failed) return reject(Error(failed));
-        const id = setTimeout(() => fail("决策超时，已终止脚本"), seq ? 600 : 1800);
+        const id = setTimeout(() => fail(T("runnerTimeout")), seq ? 600 : 1800);
         waiting = { resolve, reject, id };
         w.postMessage({ s, seq: ++seq });
       });
     },
     close() {
-      fail("已停止");
+      fail(T("runnerStopped"));
       URL.revokeObjectURL(url);
     },
   };

@@ -1,19 +1,35 @@
 const $ = (id) => document.getElementById(id),
-  order = [0, 2, 3, 1],
-  positions = ["左上", "右下", "右上", "左下"];
+  order = [0, 2, 3, 1];
 
+// The interface language lives in i18n.js. Seat labels and arena/boost names
+// follow it: the runner only uses them to prefix a bot's error message, the UI
+// shows them as labels.
+const POS_KEYS = ["posTL", "posBR", "posTR", "posBL"];
+const posAt = (i) => T(POS_KEYS[i] ?? "posTL");
+const mapSkin = (map) => {
+  const s = ARENA_SKINS[(map.skin ?? 0) % ARENA_SKINS.length];
+  return pick(s.name, s.nameEn);
+};
+const mapBoost = (map) => (map.boostLabel ? pick(map.boostLabel, map.boostLabelEn) : "");
+
+// label/name hold i18n keys (see i18n.js) and are resolved on every render,
+// so the preset buttons and the auto-filled names follow the language.
 const PRESETS = [
-  { key: 1, id: "rush", label: "突击", name: "烈焰突击" },
-  { key: 2, id: "sniper", label: "弹射", name: "棱镜狙击" },
-  { key: 3, id: "phantom", label: "刺客", name: "幽影刺客" },
-  { key: 4, id: "guardian", label: "守卫", name: "寒冰守卫" },
+  { key: 1, id: "rush", label: "pRush", name: "pRushName" },
+  { key: 2, id: "sniper", label: "pSniper", name: "pSniperName" },
+  { key: 3, id: "phantom", label: "pPhantom", name: "pPhantomName" },
+  { key: 4, id: "guardian", label: "pGuardian", name: "pGuardianName" },
 ];
-const defaultName = (i) => PRESETS[i]?.name || "选手" + (i + 1);
 const fileStem = (name) => (name || "").replace(/\.(?:js|txt)$/i, "").trim().slice(0, 16);
+const presetLabel = (p) => T(p.label);
+const presetName = (p) => T(p.name);
+// a field still holding a preset name in either language was never edited
+const isPresetName = (v) => PRESETS.some((p) => v === I18N.zh[p.name] || v === I18N.en[p.name]);
+const defaultName = (i) => (PRESETS[i] ? presetName(PRESETS[i]) : T("playerN", i + 1));
 
 let slots = teams.map((_, id) => ({
   id,
-  name: PRESETS[id].name,
+  name: presetName(PRESETS[id]),
   key: PRESETS[id].key,
   code: sources[PRESETS[id].id] || "",
   file: "",
@@ -107,12 +123,12 @@ function score(p, force = false) {
     }
     let ammoHtml = "";
     if (o && o.hp > 0) {
-      if (o.mastery === "lava") ammoHtml += '<em class="el-m el-fire" title="精通火域">精火</em>';
-      else if (o.mastery === "ice") ammoHtml += '<em class="el-m el-ice" title="精通冰域">精冰</em>';
-      else if (o.mastery === "storm") ammoHtml += '<em class="el-m el-bolt" title="精通雷域">精雷</em>';
-      if (o.ammo?.fire > 0) ammoHtml += '<em class="el-fire">火弹</em>';
-      if (o.ammo?.ice > 0) ammoHtml += '<em class="el-ice">冰弹</em>';
-      if (o.ammo?.lightning > 0) ammoHtml += '<em class="el-bolt">雷弹</em>';
+      if (o.mastery === "lava") ammoHtml += `<em class="el-m el-fire" title="${T("masteryLavaTitle")}">${T("masteryLava")}</em>`;
+      else if (o.mastery === "ice") ammoHtml += `<em class="el-m el-ice" title="${T("masteryIceTitle")}">${T("masteryIce")}</em>`;
+      else if (o.mastery === "storm") ammoHtml += `<em class="el-m el-bolt" title="${T("masteryStormTitle")}">${T("masteryStorm")}</em>`;
+      if (o.ammo?.fire > 0) ammoHtml += `<em class="el-fire">${T("ammoLava")}</em>`;
+      if (o.ammo?.ice > 0) ammoHtml += `<em class="el-ice">${T("ammoIce")}</em>`;
+      if (o.ammo?.lightning > 0) ammoHtml += `<em class="el-bolt">${T("ammoStorm")}</em>`;
     }
     if (force || hudCache.ammo[i] !== ammoHtml) {
       hudCache.ammo[i] = ammoHtml;
@@ -125,19 +141,19 @@ function score(p, force = false) {
 
 function updateRound(round = season?.round, overtime = season?.overtime) {
   const map = world.map;
-  const skin = ARENA_SKINS[map.skin ?? 0];
-  const key = [round,season?.count,overtime,map.skin].join("/");
+  const key = [lang,round,season?.count,overtime,map.skin].join("/");
   if (hudCache.round === key) return;
   hudCache.round = key;
-  const [title,detail] = map.boostLabel.split(" · ");
+  const skinName = mapSkin(map);
+  const [title,detail] = mapBoost(map).split(" · ");
   const [symbol,color] = {
     lava: ["flame","#ffa16e"], ice: ["snowflake","#79d7f3"], storm: ["bolt","#c4a3ff"],
   }[map.boostType];
-  const counter = !season ? "" : overtime
-    ? '<span class="counter">加赛 <strong>'+round+'</strong> 局</span>'
-    : '<span class="counter">第 <strong>'+round+'</strong><i>/</i>'+season.count+' 局</span>';
-  $("round").innerHTML = counter + '<span class="mapName">'+skin.name+'</span>' +
-    '<span class="boost" style="--element:'+color+'">'+icon(symbol)+'<b>'+title+'</b> · '+detail+'</span>';
+  const counter = !season ? "" : '<span class="counter">' +
+    (overtime ? T("roundOvertime", "<strong>"+round+"</strong>") :
+      T("roundN", "<strong>"+round+"</strong>", season.count).replace(" / ", "<i>/</i>")) + "</span>";
+  $("round").innerHTML = counter + '<span class="mapName">'+skinName+'</span>' +
+    '<span class="boost" style="--element:'+color+'">'+icon(symbol)+'<b>'+title+'</b><span class="divider"> · </span><span class="detail">'+detail+'</span></span>';
 }
 
 function banner(text = "", variant = "") {
@@ -150,9 +166,9 @@ function updatePauseUI() {
   const btn = $("pause");
   btn.innerHTML = icon(paused ? "player-play-filled" : "pause");
   btn.disabled = !running;
-  btn.title = paused ? "继续" : "暂停";
+  btn.title = T(paused ? "resume" : "pause");
   btn.setAttribute("aria-pressed", String(paused));
-  btn.setAttribute("aria-label", paused ? "继续" : "暂停");
+  btn.setAttribute("aria-label", T(paused ? "resume" : "pause"));
   $("pausePill").hidden = !paused || !running;
 }
 
@@ -223,7 +239,7 @@ function nextRound() {
   try {
     for (const seatId of world.map.seats) {
       const s = slots[seatId];
-      workers.push(runner(s.code, positions[s.id] + " " + s.name));
+      workers.push(runner(s.code, posAt(s.id) + " " + s.name));
     }
     pump();
   } catch (e) {
@@ -263,6 +279,13 @@ async function pump() {
   }
 }
 
+function winnerText() {
+  const top = season.leaders;
+  if (!season.wins[top[0]]) return T("drawMatch");
+  const names = top.map(i => slots[i].name).join(pick("、", ", "));
+  return names + " " + T(top.length > 1 ? "winTie" : "win");
+}
+
 function result(now) {
   const id = world.winner;
   const round = season.round;
@@ -272,13 +295,11 @@ function result(now) {
   updateRound(round, overtime);
   dispose();
   if (season.finished) {
-    const top = season.leaders;
-    const names = top.map((i) => slots[i].name).join("、");
-    finish(!season.wins[top[0]] ? "全场平局" : names + (top.length > 1 ? " 并列获胜" : " 获胜"));
+    finish(winnerText());
     sound.play("win");
   } else {
-    const otNotice = season.overtime && round === season.count ? " · 并列加赛！" : "";
-    banner((id === null ? "本局平局" : slots[id].name + " 胜") + otNotice, "small");
+    const otNotice = season.overtime && round === season.count ? T("tieNotice") : "";
+    banner((id === null ? T("drawGame") : T("nameWin", slots[id].name)) + otNotice, "small");
     between = now + Math.max(380, 950 / +$("speed").value);
   }
 }
@@ -324,7 +345,6 @@ let lastPaint = 0;
 
 function startMatch() {
   if (players().length < 2 || $("editor").open) return;
-  dispose();
   sound.enable();
   sound.play("start");
   running = true;
@@ -378,7 +398,8 @@ for (const el of $("counts").children)
     }
   };
 
-for (const [key, name] of [["music", "背景音乐"], ["effects", "音效"]]) {
+const renderLevels = [];
+for (const key of ["music", "effects"]) {
   const slider = $(key+"Volume"), mute = $(key+"Mute");
   function renderLevel() {
     const level = Math.round(sound.volume(key) * 100);
@@ -387,7 +408,7 @@ for (const [key, name] of [["music", "背景音乐"], ["effects", "音效"]]) {
     slider.setAttribute("aria-valuetext", level + "%");
     mute.innerHTML = icon(key === "music" ? (level ? "music" : "music-off") : (level ? "volume" : "volume-off"));
     mute.setAttribute("aria-pressed", String(!level));
-    mute.title = (level ? "静音" : "恢复") + name;
+    mute.title = T(level ? "muteChannel" : "unmuteChannel", T(key));
     mute.setAttribute("aria-label", mute.title);
     if (key === "music") syncMusic();
   }
@@ -396,12 +417,13 @@ for (const [key, name] of [["music", "背景音乐"], ["effects", "音效"]]) {
     renderLevel();
   };
   mute.onclick = () => { sound.toggle(key); renderLevel(); };
+  renderLevels.push(renderLevel);
   renderLevel();
 }
 const root=document.documentElement;
 function updateScreen() {
   const full=!!document.fullscreenElement || root.classList.contains("theater");
-  const label=full?"退出全屏":"全屏";
+  const label=T(full?"exitFullscreen":"fullscreen");
   $("fullscreen").innerHTML=icon(full?"shrink":"expand");
   $("fullscreen").setAttribute("aria-label",label);
   $("fullscreen").title=label+" (F)";
@@ -471,32 +493,36 @@ function dismissOutside(e) {
 document.addEventListener("pointerdown",dismissOutside);
 document.addEventListener("focusin",dismissOutside);
 
+// Icons and colours are shared; the wording comes from legendRows().
 const legendItems = [
-  ["info", "#ffcf4a", "地形", "三域蔓延，可叠加。三系大招消耗 6 层，冷却 20 秒。每 10 秒持续伤害 ×1.5，最多 4 次"],
-  ["flame", "#ff6f2e", "火域", "灼烧，3 层获火弹。大招持续 10 秒，每第三发为火爆弹"],
-  ["snowflake", "#5ce1ff", "冰域", "减速，3 层获冰弹。冰甲最多 100 点，每 3 秒回 10%。破盾后原地冰封无敌 3 秒"],
-  ["bolt", "#c785ff", "雷域", "禁射、感电，3 层获近距离连锁雷弹。三颗雷球每 2 秒瞬间连成三角闪电"],
-  ["cross", "#ff4d5a", "血包", "每10秒刷新，回复40生命值"],
-  ["ghost", "#9bd6ff", "隐身", "近距背刺100%命中×1.95伤；受伤自动破隐"],
-  ["shield-check", "#58f0c6", "护盾", "吸收65点伤害；击杀随机掉落敌方Buff"],
-  ["ricochet", "#ff9f43", "弹射", "+2次反弹且每次反弹增伤18%"],
-  ["wind", "#7cff7a", "疾风", "+35%移速并减缓减速效果"],
-  ["heart", "#ff5e9c", "汲取", "38%伤害吸血 + 15%弹速"],
+  ["info", "#ffcf4a"],
+  ["flame", "#ff6f2e"],
+  ["snowflake", "#5ce1ff"],
+  ["bolt", "#c785ff"],
+  ["cross", "#ff4d5a"],
+  ["ghost", "#9bd6ff"],
+  ["shield-check", "#58f0c6"],
+  ["ricochet", "#ff9f43"],
+  ["wind", "#7cff7a"],
+  ["heart", "#ff5e9c"],
 ];
-$("guideList").innerHTML = legendItems
-  .map(
-    ([ic, col, name, desc]) =>
-      `<div class="gRow"><span class="gIc" style="color:${col}">${icon(ic)}</span><b>${name}</b><span>${desc}</span></div>`,
-  )
-  .join("");
+function renderLegend() {
+  $("guideList").innerHTML = legendItems
+    .map(([ic, col], i) => {
+      const [name, desc] = legendRows()[i] ?? ["", ""];
+      return `<div class="gRow"><span class="gIc" style="color:${col}">${icon(ic)}</span><b>${name}</b><span>${desc}</span></div>`;
+    })
+    .join("");
+}
+renderLegend();
 
 $("banner").insertAdjacentHTML("afterbegin", icon("trophy"));
 $("edit").insertAdjacentHTML("afterbegin", icon("users"));
 $("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
 $("speed").onchange = () => { $("speedText").textContent = $("speed").value + "×"; };
 $("speed").onchange();
-$("restart").innerHTML = `${icon("refresh")}<span>重新开始</span>`;
-$("stop").innerHTML = `${icon("player-stop-filled")}<span>停止</span>`;
+$("restart").innerHTML = `${icon("refresh")}<span data-i18n="restart">${T("restart")}</span>`;
+$("stop").innerHTML = `${icon("player-stop-filled")}<span data-i18n="stop">${T("stop")}</span>`;
 
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
@@ -511,15 +537,15 @@ function report(i) {
     msg = $("msg" + i);
   el.dataset.state = d.busy ? "busy" : d.error ? "error" : ready(d) ? "ready" : "empty";
   msg.textContent = d.busy
-    ? "正在检查…"
-    : d.error || (d.file ? "导入成功 · " + d.file : d.code ? "已就绪" : "未加入");
+    ? T("checking")
+    : d.error || (d.file ? T("importedMsg", d.file) : d.code ? T("readyMsg") : T("emptyMsg"));
   if (ready(d)) msg.insertAdjacentHTML("afterbegin", icon("check"));
   for (const pr of PRESETS)
     $("preset" + i + "-" + pr.key).setAttribute("aria-pressed", String(d.key === pr.key));
   $("clear" + i).disabled = !(d.busy || d.code || d.error);
   const n = drafts.filter(ready).length;
   $("apply").disabled = n < 2;
-  $("ready").textContent = n < 2 ? "至少需要 2 位选手" : n + " 位选手已就绪";
+  $("ready").textContent = n < 2 ? T("needTwo") : T("readyN", n);
 }
 function cancelProbe(d) {
   d.rev++;
@@ -539,8 +565,8 @@ async function choose(i, key, file) {
     const presetObj = PRESETS.find((p) => p.key === key);
     const code = file ? await file.text() : sources[presetObj.id];
     if (rev !== d.rev) return;
-    if (!code.trim()) throw Error("脚本为空");
-    probe = d.probe = runner(code, positions[i]);
+    if (!code.trim()) throw Error(T("errEmpty"));
+    probe = d.probe = runner(code, posAt(i));
     const trial = game(arena(46, [i, i ^ 1]));
     const move = await probe.ask(trial.view(0));
     trial.step([move]);
@@ -551,9 +577,9 @@ async function choose(i, key, file) {
       const curName = $("name" + i).value.trim();
       const isAuto =
         !curName ||
-        PRESETS.some((p) => p.name === curName) ||
+        isPresetName(curName) ||
         (d.autoName && curName === d.autoName);
-      const nextName = file ? fileStem(file.name) : presetObj?.name || "";
+      const nextName = file ? fileStem(file.name) : presetName(presetObj);
       if (nextName && isAuto) {
         $("name" + i).value = nextName;
         d.autoName = nextName;
@@ -581,12 +607,12 @@ for (const i of order) {
     "beforeend",
     `<div id="label${i}" class="label ${right ? "right" : ""}" style="--team:${teams[i]}"><i></i><div class="labelInfo"><div class="labelTop"><span id="n${i}"></span><span class="ammoTags" id="ammo${i}"></span></div><div class="hpTrack"><div class="hpFill" id="hpbar${i}"></div></div></div><b id="wins${i}"></b></div>`,
   );
-  const presetBtns = PRESETS.map((pr) => `<button id="preset${i}-${pr.key}">${pr.label}</button>`).join("");
+  const presetBtns = PRESETS.map((pr) => `<button id="preset${i}-${pr.key}">${presetLabel(pr)}</button>`).join("");
   $("seats").insertAdjacentHTML(
     "beforeend",
-    `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${positions[i]}">
- <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
- <div class="options">${presetBtns}<button id="import${i}">${icon("upload")}导入</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
+    `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${posAt(i)}">
+ <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${T("nameAria", posAt(i))}" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="${T("removePos", posAt(i))}">${icon("x")}</button></div>
+ <div class="options">${presetBtns}<button id="import${i}">${icon("upload")}${T("importBtn")}</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
   );
   portrait($("tank" + i), teams[i], right, i % 6);
   $("clear" + i).onclick = () => choose(i, 0);
@@ -604,7 +630,7 @@ $("edit").onclick = () => {
   drafts = slots.map((s) => ({
     ...s,
     rev: 0,
-    autoName: fileStem(s.file) || PRESETS.find((p) => p.key === s.key)?.name || "",
+    autoName: fileStem(s.file) || (s.key ? presetName(PRESETS[s.key - 1]) : ""),
   }));
   for (const i of order) {
     $("name" + i).value = slots[i].name;
@@ -653,6 +679,38 @@ window.addEventListener("pageshow", (e) => {
     resetBoard();
   }
 });
+// ── language switch ─────────────────────────────────────────────────────────
+// template.html carries data-i18n attributes for the static text; everything
+// built here has to be redrawn by hand.
+function relabelSeats() {
+  for (let i = 0; i < 4; i++) {
+    const inp = $("name" + i);
+    if (!inp) continue;
+    // Do not copy discarded edits or translate imported file names.
+    const slot = slots[i];
+    const preset = PRESETS.find(p => p.key === slot.key);
+    if (preset && isPresetName(slot.name)) slot.name = presetName(preset);
+    if (!drafts[i]) inp.value = slot.name;
+    $("seat" + i).setAttribute("aria-label", posAt(i));
+    inp.setAttribute("aria-label", T("nameAria", posAt(i)));
+    inp.placeholder = defaultName(i);
+    $("clear" + i).setAttribute("aria-label", T("removePos", posAt(i)));
+    $("import" + i).innerHTML = `${icon("upload")}${T("importBtn")}`;
+    for (const pr of PRESETS) $("preset" + i + "-" + pr.key).textContent = presetLabel(pr);
+  }
+}
+afterLangChange = () => {
+  renderLegend();
+  relabelSeats();
+  for (let i = 0; i < 4; i++) if (drafts[i]) report(i);
+  updatePauseUI();
+  renderLevels.forEach(render => render());
+  updateScreen();
+  if (frame) score(frame.p, true);
+  if (season?.finished) banner(winnerText());
+};
+for (const btn of document.querySelectorAll("#langRow button")) btn.onclick = () => setLang(btn.dataset.lang);
+
 resetBoard();
 requestAnimationFrame(loop);
 
