@@ -339,8 +339,9 @@ function loop(now) {
 
 let lastPaint = 0;
 
-$("start").onclick = () => {
-  if (running || players().length < 2 || $("editor").open) return;
+function startMatch() {
+  if (players().length < 2 || $("editor").open) return;
+  dispose();
   sound.enable();
   sound.play("start");
   running = true;
@@ -355,7 +356,28 @@ $("start").onclick = () => {
     count,
   );
   nextRound();
+}
+
+function stopMatch() {
+  if (!running) return;
+  running = false;
+  paused = false;
+  season = null;
+  document.body.classList.remove("running");
+  resetBoard();
+  updatePauseUI();
+  syncMusic();
+}
+
+$("start").onclick = () => {
+  if (!running) startMatch();
 };
+
+$("restart").onclick = () => {
+  if (running) startMatch();
+};
+
+$("stop").onclick = stopMatch;
 
 $("pause").onclick = () => setPaused(!paused);
 
@@ -460,6 +482,8 @@ $("guideList").innerHTML = legendItems
 $("banner").insertAdjacentHTML("afterbegin", icon("trophy"));
 $("edit").insertAdjacentHTML("afterbegin", icon("users"));
 $("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
+$("restart").innerHTML = `${icon("refresh")}<span>重新开始</span>`;
+$("stop").innerHTML = `${icon("player-stop-filled")}<span>停止</span>`;
 $("speed").before(document.createRange().createContextualFragment(icon("chevrons-right")));
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
