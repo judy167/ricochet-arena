@@ -90,7 +90,7 @@ const sample = fs
       const canUse = g.view(0).me.ultReady;
       g.step([{ ult: true }, {}]);
       const armor = g.view(0).me.iceArmorHp;
-      if (g.view(0).me.ultCd !== 29.9 || RULES.panicChance !== 0.1) throw Error("stale rules");
+      if (g.view(0).me.ultCd !== 19.9 || RULES.panicChance !== 0.1) throw Error("stale rules");
       const q0 = g.p[0];
       Object.assign(q0.debuffs.burn, { timer: 450, stacks: 2 });
       q0.panicRoll = () => 0.05;

@@ -2,9 +2,9 @@ const A = require("node:assert/strict"),
   { game, RULES } = require("./engine"),
   { arena } = require("./arena");
 const cases = [
-  ["ice", "frost", 30],
-  ["storm", "shock", 25],
-  ["lava", "burn", 25],
+  ["ice", "frost", 20],
+  ["storm", "shock", 20],
+  ["lava", "burn", 20],
 ];
 function setup(types = [], seed = 7) {
   const map = arena(seed);
@@ -89,7 +89,7 @@ for (const [kind, k, cd] of cases) {
   g.step([{ ult: true }]);
   A.equal(g.view(0).me.ultCd, cd - 0.1);
 }
-console.log("Fire 25s, storm 25s, ice 30s: exact cooldown and repeat cast OK");
+console.log("All ultimates 20s: exact cooldown and repeat cast OK");
 
 const charged = setup();
 charged.step([{ mastery: "ice" }]);
@@ -193,12 +193,13 @@ for (const element of ["lava", "ice", "storm"]) {
   }
   g.step([{ fire: true, angle: 0 }]);
   tick(g, 2);
-  A.equal(victim.hp, element === "ice" ? 190 : 180);
+  A.equal(victim.hp, element === "ice" ? 200 : 180);
   A.equal(side.hp, 200);
   A.equal(side.shieldHp, 65);
   A.equal(side.locked, false);
   if (element === "ice") {
-    A(g.events.some(e => e.type === "shatter" && e.count === 1));
+    A(g.events.some(e => e.type === "iceStasis"));
+    A(g.view(1).me.iceStasis > 2.8);
     A(!g.view(0).zones.some(z => z.type === "ice"));
     A.equal(victim.debuffs.frost.stacks, 0);
   } else if (element === "lava") {
@@ -222,7 +223,7 @@ tick(multi, 2);
 A(multi.p[1].hp < 180 && multi.p[1].hp > 178);
 A.equal(multi.p[1].debuffs.burn.stacks, 0);
 A.equal(multi.p[1].debuffs.frost.stacks, 1);
-console.log("Fire splash, ice shatter, temporary terrain, storm chain/orbs and mixed damage OK");
+console.log("Fire splash, ice stasis, temporary terrain, storm chain/orbs and mixed damage OK");
 // An expired burn must not carry a partial second into the next burn.
 const fresh = burning(found);
 fresh.p[0].debuffs.burn.timer = 90;

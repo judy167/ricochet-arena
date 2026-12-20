@@ -8,7 +8,7 @@ function decide(s, m) {
     min = Math.min,
     max = Math.max;
   const mastery = "ice";
-  if (me.panic > 0) {
+  if (me.panic > 0 || me.iceStasis > 0) {
     m.escT = m.stuckT = m.dx = m.dy = 0; m.lx = null;
     return {dx:0,dy:0,angle:me.angle,fire:false,ult:false,mastery};
   }

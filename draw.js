@@ -280,7 +280,6 @@ function paintWalls(c,map,theme) {
 let sparks = [],
   rings = [],
   bolts = [],
-  shardFlashes = new Map(),
   popups = [],
   kicks = [],
   flash = [],
@@ -373,10 +372,7 @@ function effects(prev, now) {
     }
   }
   for (const ev of now.events || []) {
-    if (ev.type === "iceShard") {
-      // Keep the last visible tip even when playback skips several simulation ticks.
-      shardFlashes.set(ev.id, { ...ev, t });
-    } else if (ev.type === "stormLink") {
+    if (ev.type === "stormLink") {
       bolts.push({ ...ev, t, life: 155 });
       if (ev.first) sound.play("lightning");
     } else if (ev.type === "lightning") {
@@ -425,9 +421,9 @@ function effects(prev, now) {
       addRing(ev.x, ev.y, uCol, 64, 420, 4);
       addPopup(ev.x, ev.y - 30, uTxt, uCol);
       sound.play("ammo");
-    } else if (ev.type === "shatter") {
+    } else if (ev.type === "iceStasis") {
       particles(ev.x, ev.y, "#9befff", 16, 38);
-      addPopup(ev.x, ev.y - 30, "冰甲碎裂!", "#9befff");
+      addPopup(ev.x, ev.y - 30, "冰封无敌", "#9befff");
       sound.play("freeze");
     } else if (ev.type === "fireBomb") {
       particles(ev.x, ev.y, "#ff6b2b", 26, 72);
@@ -488,36 +484,31 @@ function drawBallLightnings(c, balls, now) {
   }
 }
 
-function drawIceShards(c, now) {
-  for (const [id, tip] of shardFlashes) {
-    const fade = Math.max(0, now - tip.t) / 95;
-    if (fade >= 1) { shardFlashes.delete(id); continue; }
-    c.save();
-    c.translate(tip.x, tip.y);
-    c.rotate(tip.angle);
-    c.globalAlpha = 1 - fade;
-    if (!reduced.matches) {
-      const tail = c.createLinearGradient(-65, 0, -15, 0);
-      tail.addColorStop(0, "#49cfff00");
-      tail.addColorStop(1, "#7beaffaa");
-      c.fillStyle = tail;
-      c.beginPath();
-      c.moveTo(-65, 0);
-      c.lineTo(-17, -3);
-      c.lineTo(-17, 3);
-      c.fill();
-    }
-    // Two facets share a bright, needle-like tip.
-    for (const side of [-1, 1]) {
-      c.fillStyle = side < 0 ? "#e1fcff" : "#48caff";
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(-21, side * 4);
-      c.lineTo(-17, 0);
-      c.fill();
-    }
-    c.restore();
+function drawIceStasis(c, seconds) {
+  c.save();
+  c.globalAlpha = 1;
+  const ice = c.createLinearGradient(-14, -20, 14, 20);
+  ice.addColorStop(0, "#e5fdffce");
+  ice.addColorStop(.45, "#82e7ff70");
+  ice.addColorStop(1, "#248acba0");
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = i * tau / 6;
+    c.lineTo(24 * Math.cos(a), 24 * Math.sin(a));
   }
+  c.closePath();
+  c.fillStyle = ice;
+  c.fill();
+  c.strokeStyle = "#cffaff";
+  c.lineWidth = 1.5;
+  c.stroke();
+  line(c, -21, -5, -3, -18, "#ffffffad", 2);
+  line(c, 2, 18, 19, 5, "#bcfaffb0", 1.5);
+  circle(c, 0, 0, 12, "#09253be0");
+  stamp(c, "snowflake", 0, 0, 16, "#eafcff", 2);
+  circle(c, 0, 0, 26, "#051c30", 4);
+  circle(c, 0, 0, 26, "#8deeff", 2.5, -Math.PI / 2, tau * seconds / RULES.iceStasisDuration);
+  c.restore();
 }
 
 function drawLightningBolt(c, x1, y1, x2, y2, alpha, link) {
@@ -859,7 +850,9 @@ function draw(map, f, now = performance.now()) {
       now,
     );
 
-    if (o.debuffs?.freeze?.timer > 0) {
+    if (o.iceStasis > 0) {
+      drawIceStasis(c, o.iceStasis);
+    } else if (o.debuffs?.freeze?.timer > 0) {
       rect(c, -19, -19, 38, 38, "#6de5ff58", 7);
       c.strokeStyle = "#dffaff";
       c.lineWidth = 2.4;
@@ -930,7 +923,6 @@ function draw(map, f, now = performance.now()) {
     c.restore();
   }
 
-  drawIceShards(c, now);
   bolts = bolts.filter((bt) => now - bt.t < bt.life);
   for (let li = 0; li < bolts.length; li++) {
     const bt = bolts[li];

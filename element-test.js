@@ -72,57 +72,49 @@ A.equal(tank.iceArmorHp, 100);
 tank.iceArmorHp = 99;
 tick(regen, 30);
 A.equal(tank.iceArmorHp, 100);
-function burst(g) {
-  const o = g.p[0];
-  // Break at the very end of this step, before any shards have moved.
-  o.iceArmorHp = 0.95;
-  Object.assign(o.debuffs.burn, {stacks:5,timer:10});
-  g.step([]);
-  A.equal(o.iceArmorHp, 0);
-  const shards = g.view(0).iceShards;
-  A.equal(shards.length, Math.ceil(o.iceArmorMax / 10));
-  for (const [i,s] of shards.entries()) {
-    const angle = i * Math.PI * 2 / shards.length;
-    A(Math.abs(s.vx - Math.cos(angle)*4000) < 1e-6);
-    A(Math.abs(s.vy - Math.sin(angle)*4000) < 1e-6);
-    A.equal(s.owner, o.id);
-    A.equal(s.damage, damage);
-  }
-  A.equal(g.view(0).zones.length, 0);
-  A.equal(g.p[1].hp, 200);
-  g.step([]);
-}
-burst(regen);
-A.equal(regen.p[1].hp, 200 - damage);
-A.equal(regen.p[2].hp, 200);
-A.equal(regen.p[1].debuffs.freeze.timer, 0);
-A.equal(regen.p[1].debuffs.frost.stacks, 0);
-tick(regen, 31); // Broken armor must stay at zero past the next interval
+// Burning breaks the last fraction of armor on the last physics tick.
+tank.iceArmorHp = 0.95;
+Object.assign(tank.debuffs.burn, {stacks:5,timer:10});
+regen.step([]);
 A.equal(tank.iceArmorHp, 0);
+A.equal(tank.hp, 200);
+A.equal(regen.view(0).me.iceStasis, 3);
 A.equal(regen.view(0).iceShards.length, 0);
-A.equal(regen.events.filter(e => e.type === "shatter").length, 1);
-for (const extra of [
-  {walls:[{x:256,y:250,w:8,h:40}], segs:[{a:[260,254], b:[260,286]}]},
-  {items:[{type:"shield",x:260,y:270}]},
-]) {
-  const g = castIce(200, extra);
-  burst(g);
-  A.equal(g.p[1].hp, 200);
-  A.equal(g.p[2].hp, 200);
+A.equal(regen.p[1].hp, 200);
+const fixed = [tank.x, tank.y, tank.angle, tank.shots];
+// A late break can occur after cooldown. Freeze must still prevent recasting.
+tank.ultCd = 0;
+tank.debuffs.frost.stacks = 6;
+Object.assign(tank.debuffs.shock, {stacks:1,timer:400});
+const attempt = {dx:1, angle:1.5, fire:true, ult:true};
+regen.p[1].ammo.fire = 500;
+for (let i=1; i<=30; i++) {
+  A(!regen.view(0).me.ultReady);
+  regen.step([attempt, {fire:true, angle:Math.PI}]);
+  A.deepEqual([tank.x, tank.y, tank.angle, tank.shots], fixed);
+  A.equal(tank.hp, 200);
+  A.equal(tank.debuffs.burn.stacks, 0);
+  A.equal(tank.iceArmorHp, 0);
+  A.equal(regen.view(0).me.iceStasis, (30-i)/10);
+  A.equal(tank.locked, i < 30);
 }
-console.log("Zero debuffs, armor scaling, regeneration, shatter, swept collisions and expiry OK");
+A(regen.p[1].hits > 0);
+A.equal(regen.events.filter(e => e.type === "iceStasis").length, 1);
+A(regen.view(0).me.ultReady);
+regen.step([{...attempt,ult:false}]);
+A(tank.hp < 200 && tank.x > fixed[0] && tank.shots > fixed[3]);
+A.equal(tank.angle, 1.5);
 
-const crossing = setup(["ice","ice"]);
-for (const o of crossing.p) {
-  o.iceArmorHp = 0.95;
-  o.iceArmorMax = 20;
-  Object.assign(o.debuffs.burn, {stacks:5,timer:10});
-}
-tick(crossing, 2);
-const tip = id => crossing.events.filter(e => e.type === "iceShard" && e.id === id).at(-1);
-A.equal(tip(1).x, 273);
-A.equal(tip(4).x, 277);
-console.log("Head-on shards from different bursts both disappear at first contact");
+const collision = castIce(100);
+const frozen = collision.p[0];
+frozen.iceArmorHp = 0.95;
+Object.assign(frozen.debuffs.burn, {stacks:5,timer:10});
+collision.step([]);
+collision.p[1].x = frozen.x + RULES.tankSep;
+collision.step([{}, {dx:-1}]);
+A.deepEqual([frozen.x,frozen.y], [200,270]);
+A(Math.hypot(collision.p[1].x-frozen.x, collision.p[1].y-frozen.y) >= RULES.tankSep);
+console.log("Capped regen, 3s stasis, impact, DoT, collision, input lock and recovery OK");
 
 const storm = setup(["storm","lava","ice","storm"]);
 storm.p[0].debuffs.shock.stacks = storm.p[3].debuffs.shock.stacks = 6;
