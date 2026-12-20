@@ -9,6 +9,7 @@ const PRESETS = [
   { key: 4, id: "guardian", label: "守卫", name: "寒冰守卫" },
 ];
 const defaultName = (i) => PRESETS[i]?.name || "选手" + (i + 1);
+const fileStem = (name) => (name || "").replace(/\.(?:js|txt)$/i, "").trim().slice(0, 16);
 
 let slots = teams.map((_, id) => ({
   id,
@@ -528,8 +529,15 @@ async function choose(i, key, file) {
     await probe.ask(trial.view(0));
     if (rev === d.rev) {
       Object.assign(d, { code, file: file?.name || "" });
-      if (presetObj && (!$("name" + i).value.trim() || PRESETS.some((p) => p.name === $("name" + i).value.trim()))) {
-        $("name" + i).value = presetObj.name;
+      const curName = $("name" + i).value.trim();
+      const isAuto =
+        !curName ||
+        PRESETS.some((p) => p.name === curName) ||
+        (d.autoName && curName === d.autoName);
+      const nextName = file ? fileStem(file.name) : presetObj?.name || "";
+      if (nextName && isAuto) {
+        $("name" + i).value = nextName;
+        d.autoName = nextName;
       }
     }
   } catch (e) {
@@ -574,7 +582,11 @@ for (const i of order) {
 
 $("edit").onclick = () => {
   if (running) return;
-  drafts = slots.map((s) => ({ ...s, rev: 0 }));
+  drafts = slots.map((s) => ({
+    ...s,
+    rev: 0,
+    autoName: fileStem(s.file) || PRESETS.find((p) => p.key === s.key)?.name || "",
+  }));
   for (const i of order) {
     $("name" + i).value = slots[i].name;
     report(i);
