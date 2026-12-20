@@ -25,6 +25,8 @@ Check yourself: with 2–4 players, non-adjacent seats, every opponent cloaked, 
 1. Open the [game](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html) and click **Import bots**. Four presets are loaded by default, so you can also just start and watch a full match.
 2. Click **Import** and choose a `.js` or `.txt` file. Once validation succeeds, the name defaults to the first 16 characters of the file name without its extension. Custom names are preserved. For a duel, remove the other two bots with ×.
 3. With at least two contestants ready, click **Done**. Only ready seats take part. Closing the dialog or pressing Esc discards your edits, and reloading the page restores the presets.
+
+Open **Script library** on the home screen to paste, view, save or delete scripts. Drafts are validated when picked for a match. Valid file imports are saved automatically even if you cancel the roster. Choose **Saved scripts** on any seat to reuse one. Identical copies with the same name are skipped. Changed copies get a numbered name. Scripts stay in this browser on this site. Keep your original files because clearing site data deletes the library.
 4. Choose **11 / 21 / 31 / 51 games** and click **Start match**. Space pauses or resumes and F toggles fullscreen. In Settings you can adjust the music and sound effects separately without pausing. Music starts muted and effects start at 50%.
 5. **Restart** resets the score and starts a new series with the same settings. **Stop** returns to setup and keeps your bots. These controls sit below the arena.
 
@@ -160,6 +162,7 @@ node controls-test.js
 node match-ui-test.js
 node mix-test.js
 node bot-import-test.js
+node library-test.js
 ```
 
 - `terrain-test.js`: 500 seeds, terrain spacing and expansion, stacking, ice armor and damage multipliers.
@@ -167,5 +170,6 @@ node bot-import-test.js
 - `preset-test.js`: decision checks for the four built-in presets. Adding `--series` runs a fixed-seed rotation of seats and checks reproducibility; `zone` counts decision frames standing on own-element terrain, not seconds. Only run the trusted presets in this repository.
 - `mix-test.js`: samples the two tracks and dense sound effects in Chrome, then checks the peak of the mix at full volume.
 - `controls-test.js`: materials, narrow screens, fullscreen, pause, volume, the two tracks and a full series.
+- `library-test.js` checks saving, reuse after reload, duplicate names, deletion and importing when storage is unavailable.
 - `bot-import-test.js`: extracts the example from this README and actually imports it, then checks recovery from invalid files, separate seats, cloaking, abilities, a fixed seed and tie-breaks. Set `GAME_URL` to re-run it against a deployed page.
 - The package also keeps older `map/rules/buff/veil/multi/series/match/browser/embed-test.js` tests. They assume fixed spawn corners, 100 HP, old presets or old scoring, and they are **not the acceptance criteria for this version**. When migrating, compare them against the rules one by one — do not change the gameplay back just to make an old assertion pass.

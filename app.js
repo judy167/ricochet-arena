@@ -344,7 +344,7 @@ function loop(now) {
 let lastPaint = 0;
 
 function startMatch() {
-  if (players().length < 2 || $("editor").open) return;
+  if (players().length < 2 || $("editor").open || $("library").open) return;
   sound.enable();
   sound.play("start");
   running = true;
@@ -440,7 +440,7 @@ async function switchScreen(){
 $("fullscreen").onclick=switchScreen;
 document.addEventListener("fullscreenchange",updateScreen);
 window.addEventListener("keydown",e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$("editor").open) return;
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$("editor").open||$("library").open) return;
   if (e.code === "Escape") {
     if (panelOpen) {
       const trigger = panelOpen.trigger;
@@ -527,6 +527,7 @@ $("stop").innerHTML = `${icon("player-stop-filled")}<span data-i18n="stop">${T("
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
 updatePauseUI();
+initLibrary();
 let drafts = [];
 function ready(d) {
   return Boolean(d.code) && !d.busy;
@@ -539,6 +540,7 @@ function report(i) {
   msg.textContent = d.busy
     ? T("checking")
     : d.error || (d.file ? T("importedMsg", d.file) : d.code ? T("readyMsg") : T("emptyMsg"));
+  if (d.unsaved) msg.textContent += " · " + T("autoFailed");
   if (ready(d)) msg.insertAdjacentHTML("afterbegin", icon("check"));
   for (const pr of PRESETS)
     $("preset" + i + "-" + pr.key).setAttribute("aria-pressed", String(d.key === pr.key));
@@ -553,17 +555,17 @@ function cancelProbe(d) {
   d.probe = null;
   d.busy = false;
 }
-async function choose(i, key, file) {
+async function choose(i, key, file, savedName = "") {
   const d = drafts[i];
   cancelProbe(d);
   const rev = d.rev;
-  Object.assign(d, { key, code: "", file: "", error: "", busy: !!(key || file) });
+  Object.assign(d, { key, code: "", file: "", error: "", unsaved: false, busy: !!(key || file || savedName) });
   report(i);
   if (!d.busy) return;
   let probe;
   try {
     const presetObj = PRESETS.find((p) => p.key === key);
-    const code = file ? await file.text() : sources[presetObj.id];
+    const code = savedName ? await readScript(savedName) : file ? await file.text() : sources[presetObj.id];
     if (rev !== d.rev) return;
     if (!code.trim()) throw Error(T("errEmpty"));
     probe = d.probe = runner(code, posAt(i));
@@ -573,13 +575,25 @@ async function choose(i, key, file) {
     trial.p[1].cloak = 100;
     await probe.ask(trial.view(0));
     if (rev === d.rev) {
-      Object.assign(d, { code, file: file?.name || "" });
+      probe.close();
+      probe = d.probe = null;
+      let sourceName = file?.name || savedName;
+      if (file) {
+        try {
+          sourceName = await storeScript(file.name, code);
+          refreshSavedMenus();
+        } catch {
+          if (rev === d.rev) d.unsaved = true;
+        }
+        if (rev !== d.rev) return;
+      }
+      Object.assign(d, { code, file: sourceName });
       const curName = $("name" + i).value.trim();
       const isAuto =
         !curName ||
         isPresetName(curName) ||
         (d.autoName && curName === d.autoName);
-      const nextName = file ? fileStem(file.name) : presetName(presetObj);
+      const nextName = sourceName ? fileStem(sourceName) : presetName(presetObj);
       if (nextName && isAuto) {
         $("name" + i).value = nextName;
         d.autoName = nextName;
@@ -612,12 +626,17 @@ for (const i of order) {
     "beforeend",
     `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${posAt(i)}">
  <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${T("nameAria", posAt(i))}" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="${T("removePos", posAt(i))}">${icon("x")}</button></div>
- <div class="options">${presetBtns}<button id="import${i}">${icon("upload")}${T("importBtn")}</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
+ <div class="options">${presetBtns}<div class="importRow"><button id="import${i}">${icon("upload")}${T("importBtn")}</button><select id="saved${i}" disabled></select></div></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
   );
   portrait($("tank" + i), teams[i], right, i % 6);
   $("clear" + i).onclick = () => choose(i, 0);
   for (const pr of PRESETS) $("preset" + i + "-" + pr.key).onclick = () => choose(i, pr.key);
   $("import" + i).onclick = () => $("file" + i).click();
+  $("saved" + i).onchange = e => {
+    const name = e.target.value;
+    e.target.value = "";
+    if (name) choose(i, 0, null, name);
+  };
   $("file" + i).onchange = (e) => {
     const f = e.target.files[0];
     e.target.value = "";
@@ -636,6 +655,7 @@ $("edit").onclick = () => {
     $("name" + i).value = slots[i].name;
     report(i);
   }
+  refreshSavedMenus();
   $("editor").showModal();
 };
 function discard() {

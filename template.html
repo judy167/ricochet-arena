@@ -599,8 +599,53 @@
       font-size: 12.5px;
       background: #111922;
     }
-    .options button:last-child {
+    .importRow {
       flex: 1 1 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      min-width: 0;
+    }
+    .importRow select, #library :is(select,input,textarea) {
+      min-width: 0;
+      width: 100%;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      padding: 0 10px;
+      background: #0d161f;
+      color: var(--white);
+    }
+    .importRow select {
+      font-size: 12.5px;
+      text-align: center;
+      text-overflow: ellipsis;
+      background: #111922;
+    }
+    .importRow select:disabled {color: var(--faint); cursor: default}
+    #library {width: min(720px,96vw)}
+    .libraryFields {
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      gap: 10px;
+    }
+    #library :is(select,input) {height: 38px; font-size: 14px}
+    #library textarea {
+      display: block;
+      margin-top: 10px;
+      padding: 14px;
+      resize: vertical;
+      height: clamp(132px, 46dvh, 460px);
+      font: 14px/1.65 Consolas, monospace;
+      tab-size: 2;
+      color: #def0ff;
+    }
+    #library .modalFoot {margin-top: 12px; gap: 10px}
+    #libraryStatus {overflow-wrap: anywhere}
+    #libraryStatus[data-error="true"], #deleteScript {color: #ffab9b}
+    @media (max-width: 500px) {
+      .libraryFields {grid-template-columns: 1fr}
+      #library .modalFoot {flex-wrap: wrap}
+      #libraryStatus {flex-basis: 100%}
     }
     .options button[aria-pressed="true"] {
       color: var(--team);
@@ -769,6 +814,12 @@
     html:is(:fullscreen,.theater) body.running main {--reserved:140px}
     html:is(:fullscreen,.theater) .hud {height:40px}
     html:is(:fullscreen,.theater) header {margin-bottom:0;height:46px}
+    @container (max-width:970px) {
+      #libraryBtn {width:40px;padding:0;flex:none}
+      #libraryBtn span {display:none}
+      .seedBox {min-width:0}
+      .seedBox input {min-width:0}
+    }
     @container (max-width:830px) {
       .actions {--button:36px;gap:5px}
       h1 {font-size:18px;gap:5px}
@@ -799,11 +850,12 @@
       #guidePop {max-width:100%;top:100%}
       .label {gap:4px;min-width:29%}
       .ammoTags em:not(:first-child) {display:none}
-      footer {display:grid;grid-template-columns:minmax(0,1fr) auto}
-      #counts {margin:0;justify-content:space-around}
-      #edit {grid-column:2;grid-row:1}
+      footer {display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+      #counts {grid-column:1/3;margin:0;justify-content:space-around}
+      #libraryBtn {grid-column:1;grid-row:2}
+      #edit {grid-column:3;grid-row:1}
       #seedBox {width:100%;max-width:none}
-      #start {grid-column:2;grid-row:2}
+      #start {grid-column:3;grid-row:2}
     }
     @container (max-width:365px) {
       h1 canvas {width:28px;height:28px}
@@ -838,6 +890,7 @@
       .ammoTags,#edit svg,#start svg {display:none}
       main footer {display:flex;margin-top:2px;gap:6px}
       #edit,#start,#seedBox {min-width:0;width:auto;height:32px;font-size:12px}
+      #libraryBtn {width:32px;height:32px}
       #seedBox {flex:1}
       #counts {margin-right:auto}
       #counts button {font-size:12px;height:24px;padding:0 5px}
@@ -953,10 +1006,28 @@
           ><button data-count="51" aria-pressed="false" data-i18n="gamesCount">51 局</button>
         </div>
         <label class="seedBox" id="seedBox" data-i18n-title="seedHint" title="输入自定义裁判种子/赛盐可完全复现整组系列赛；留空则每局真随机"><input id="seedInput" data-i18n-aria="refSeedLabel" data-i18n-ph="seedPlaceholder" type="text" maxlength="32" placeholder="裁判种子(留空随机)" aria-label="裁判种子" /></label>
+        <button id="libraryBtn" data-i18n-aria="libraryTitle" data-i18n-title="libraryTitle"><span data-i18n="libraryTitle">脚本库</span></button>
         <button id="edit" data-i18n-aria="importBots" aria-label="导入选手"><span data-i18n="importBots">导入选手</span></button>
         <button id="start" class="primary"><span data-i18n="start">开始比赛</span></button>
       </footer>
     </main>
+
+    <dialog id="library" aria-labelledby="libraryTitle">
+      <div class="modalHead">
+        <h2 id="libraryTitle" data-i18n="libraryTitle">脚本库</h2>
+        <button class="square" id="closeLibrary" data-i18n-aria="cancel"></button>
+      </div>
+      <div class="libraryFields">
+        <select id="libraryList" data-i18n-aria="savedScripts"></select>
+        <input id="scriptName" type="text" autocomplete="off" data-i18n-aria="scriptName" data-i18n-ph="scriptName" />
+      </div>
+      <textarea id="scriptCode" spellcheck="false" autocapitalize="off" autocomplete="off" data-i18n-aria="scriptCode" data-i18n-ph="scriptCode"></textarea>
+      <div class="modalFoot">
+        <span id="libraryStatus" role="status"></span>
+        <button id="deleteScript" data-i18n="deleteScript" hidden>删除</button>
+        <button id="saveScript" class="primary" data-i18n="saveScript">保存脚本</button>
+      </div>
+    </dialog>
 
     <dialog id="editor" aria-labelledby="rosterTitle">
       <div class="modalHead">
