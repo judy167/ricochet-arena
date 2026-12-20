@@ -730,6 +730,20 @@
     footer {justify-content:flex-end}
     #counts {margin-right:auto}
     body.running footer {display:none}
+    #matchControls {display:none;position:absolute;left:50%;transform:translateX(-50%);gap:6px}
+    body.running #matchControls {display:flex}
+    body.running #south .label {max-width:calc(50% - 105px)}
+    #matchControls button {height:32px;padding:0 10px;gap:5px;font-size:13px;border-radius:9px}
+    #matchControls svg {width:16px;height:16px}
+    #stop:hover {border-color:#ff6b6b88;color:#ff9c9c}
+    @container (max-width:760px) {
+      body.running #south .label {max-width:calc(50% - 41px)}
+      #matchControls span {display:none}
+      #matchControls button {width:32px;padding:0}
+    }
+    @media (max-height:620px) and (min-width:540px) {
+      #matchControls button {height:26px}
+    }
     html:is(:fullscreen,.theater) main {--reserved:190px;padding:3px 0}
     html:is(:fullscreen,.theater) body.running main {--reserved:140px}
     html:is(:fullscreen,.theater) .hud {height:40px}
@@ -853,7 +867,12 @@
         <div id="pausePill" hidden>已暂停 · 按空格继续</div>
         <div id="banner" role="status" hidden><div id="headline"></div></div>
       </div>
-      <div class="hud" id="south"></div>
+      <div class="hud" id="south">
+        <div id="matchControls">
+          <button id="restart" type="button" title="重新开始比赛" aria-label="重新开始比赛"></button>
+          <button id="stop" type="button" title="停止比赛并返回设置" aria-label="停止比赛并返回设置"></button>
+        </div>
+      </div>
       <footer>
         <div class="group" id="counts" role="group" aria-label="比赛局数">
           <button data-count="11" aria-pressed="true">11 局</button

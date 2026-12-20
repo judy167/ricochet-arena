@@ -730,6 +730,20 @@
     footer {justify-content:flex-end}
     #counts {margin-right:auto}
     body.running footer {display:none}
+    #matchControls {display:none;position:absolute;left:50%;transform:translateX(-50%);gap:6px}
+    body.running #matchControls {display:flex}
+    body.running #south .label {max-width:calc(50% - 105px)}
+    #matchControls button {height:32px;padding:0 10px;gap:5px;font-size:13px;border-radius:9px}
+    #matchControls svg {width:16px;height:16px}
+    #stop:hover {border-color:#ff6b6b88;color:#ff9c9c}
+    @container (max-width:760px) {
+      body.running #south .label {max-width:calc(50% - 41px)}
+      #matchControls span {display:none}
+      #matchControls button {width:32px;padding:0}
+    }
+    @media (max-height:620px) and (min-width:540px) {
+      #matchControls button {height:26px}
+    }
     html:is(:fullscreen,.theater) main {--reserved:190px;padding:3px 0}
     html:is(:fullscreen,.theater) body.running main {--reserved:140px}
     html:is(:fullscreen,.theater) .hud {height:40px}
@@ -853,7 +867,12 @@
         <div id="pausePill" hidden>已暂停 · 按空格继续</div>
         <div id="banner" role="status" hidden><div id="headline"></div></div>
       </div>
-      <div class="hud" id="south"></div>
+      <div class="hud" id="south">
+        <div id="matchControls">
+          <button id="restart" type="button" title="重新开始比赛" aria-label="重新开始比赛"></button>
+          <button id="stop" type="button" title="停止比赛并返回设置" aria-label="停止比赛并返回设置"></button>
+        </div>
+      </div>
       <footer>
         <div class="group" id="counts" role="group" aria-label="比赛局数">
           <button data-count="11" aria-pressed="true">11 局</button
@@ -2623,6 +2642,10 @@ const symbols = {
     "M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464 M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615 M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664 M3 3l18 18",
   "player-play-filled":
     "M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z",
+  "player-stop-filled":
+    "M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1v-12a1 1 0 0 1 1 -1z",
+  refresh:
+    "M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4",
   pause: "M6 5h4v14h-4z M14 5h4v14h-4z",
   trophy:
     "M8 21l8 0 M12 17l0 4 M7 4l10 0 M17 4v8a5 5 0 0 1 -10 0v-8 M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
@@ -4021,6 +4044,7 @@ const PRESETS = [
   { key: 4, id: "guardian", label: "守卫", name: "寒冰守卫" },
 ];
 const defaultName = (i) => PRESETS[i]?.name || "选手" + (i + 1);
+const fileStem = (name) => (name || "").replace(/\.(?:js|txt)$/i, "").trim().slice(0, 16);
 
 let slots = teams.map((_, id) => ({
   id,
@@ -4333,8 +4357,9 @@ function loop(now) {
 
 let lastPaint = 0;
 
-$("start").onclick = () => {
-  if (running || players().length < 2 || $("editor").open) return;
+function startMatch() {
+  if (players().length < 2 || $("editor").open) return;
+  dispose();
   sound.enable();
   sound.play("start");
   running = true;
@@ -4348,7 +4373,28 @@ $("start").onclick = () => {
     count,
   );
   nextRound();
+}
+
+function stopMatch() {
+  if (!running) return;
+  running = false;
+  paused = false;
+  season = null;
+  document.body.classList.remove("running");
+  resetBoard();
+  updatePauseUI();
+  syncMusic();
+}
+
+$("start").onclick = () => {
+  if (!running) startMatch();
 };
+
+$("restart").onclick = () => {
+  if (running) startMatch();
+};
+
+$("stop").onclick = stopMatch;
 
 $("pause").onclick = () => setPaused(!paused);
 
@@ -4484,6 +4530,9 @@ $("edit").insertAdjacentHTML("afterbegin", icon("users"));
 $("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
 $("speed").onchange = () => { $("speedText").textContent = $("speed").value + "×"; };
 $("speed").onchange();
+$("restart").innerHTML = `${icon("refresh")}<span>重新开始</span>`;
+$("stop").innerHTML = `${icon("player-stop-filled")}<span>停止</span>`;
+
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
 updatePauseUI();
@@ -4534,8 +4583,15 @@ async function choose(i, key, file) {
     await probe.ask(trial.view(0));
     if (rev === d.rev) {
       Object.assign(d, { code, file: file?.name || "" });
-      if (presetObj && (!$("name" + i).value.trim() || PRESETS.some((p) => p.name === $("name" + i).value.trim()))) {
-        $("name" + i).value = presetObj.name;
+      const curName = $("name" + i).value.trim();
+      const isAuto =
+        !curName ||
+        PRESETS.some((p) => p.name === curName) ||
+        (d.autoName && curName === d.autoName);
+      const nextName = file ? fileStem(file.name) : presetObj?.name || "";
+      if (nextName && isAuto) {
+        $("name" + i).value = nextName;
+        d.autoName = nextName;
       }
     }
   } catch (e) {
@@ -4564,7 +4620,7 @@ for (const i of order) {
   $("seats").insertAdjacentHTML(
     "beforeend",
     `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${positions[i]}">
- <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="12" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
+ <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
  <div class="options">${presetBtns}<button id="import${i}">${icon("upload")}导入</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
   );
   portrait($("tank" + i), teams[i], right, i % 6);
@@ -4580,7 +4636,11 @@ for (const i of order) {
 
 $("edit").onclick = () => {
   if (running) return;
-  drafts = slots.map((s) => ({ ...s, rev: 0 }));
+  drafts = slots.map((s) => ({
+    ...s,
+    rev: 0,
+    autoName: fileStem(s.file) || PRESETS.find((p) => p.key === s.key)?.name || "",
+  }));
   for (const i of order) {
     $("name" + i).value = slots[i].name;
     report(i);

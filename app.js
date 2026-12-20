@@ -9,6 +9,7 @@ const PRESETS = [
   { key: 4, id: "guardian", label: "守卫", name: "寒冰守卫" },
 ];
 const defaultName = (i) => PRESETS[i]?.name || "选手" + (i + 1);
+const fileStem = (name) => (name || "").replace(/\.(?:js|txt)$/i, "").trim().slice(0, 16);
 
 let slots = teams.map((_, id) => ({
   id,
@@ -321,8 +322,9 @@ function loop(now) {
 
 let lastPaint = 0;
 
-$("start").onclick = () => {
-  if (running || players().length < 2 || $("editor").open) return;
+function startMatch() {
+  if (players().length < 2 || $("editor").open) return;
+  dispose();
   sound.enable();
   sound.play("start");
   running = true;
@@ -336,7 +338,28 @@ $("start").onclick = () => {
     count,
   );
   nextRound();
+}
+
+function stopMatch() {
+  if (!running) return;
+  running = false;
+  paused = false;
+  season = null;
+  document.body.classList.remove("running");
+  resetBoard();
+  updatePauseUI();
+  syncMusic();
+}
+
+$("start").onclick = () => {
+  if (!running) startMatch();
 };
+
+$("restart").onclick = () => {
+  if (running) startMatch();
+};
+
+$("stop").onclick = stopMatch;
 
 $("pause").onclick = () => setPaused(!paused);
 
@@ -472,6 +495,9 @@ $("edit").insertAdjacentHTML("afterbegin", icon("users"));
 $("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
 $("speed").onchange = () => { $("speedText").textContent = $("speed").value + "×"; };
 $("speed").onchange();
+$("restart").innerHTML = `${icon("refresh")}<span>重新开始</span>`;
+$("stop").innerHTML = `${icon("player-stop-filled")}<span>停止</span>`;
+
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
 updatePauseUI();
@@ -522,8 +548,15 @@ async function choose(i, key, file) {
     await probe.ask(trial.view(0));
     if (rev === d.rev) {
       Object.assign(d, { code, file: file?.name || "" });
-      if (presetObj && (!$("name" + i).value.trim() || PRESETS.some((p) => p.name === $("name" + i).value.trim()))) {
-        $("name" + i).value = presetObj.name;
+      const curName = $("name" + i).value.trim();
+      const isAuto =
+        !curName ||
+        PRESETS.some((p) => p.name === curName) ||
+        (d.autoName && curName === d.autoName);
+      const nextName = file ? fileStem(file.name) : presetObj?.name || "";
+      if (nextName && isAuto) {
+        $("name" + i).value = nextName;
+        d.autoName = nextName;
       }
     }
   } catch (e) {
@@ -552,7 +585,7 @@ for (const i of order) {
   $("seats").insertAdjacentHTML(
     "beforeend",
     `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${positions[i]}">
- <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="12" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
+ <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
  <div class="options">${presetBtns}<button id="import${i}">${icon("upload")}导入</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
   );
   portrait($("tank" + i), teams[i], right, i % 6);
@@ -568,7 +601,11 @@ for (const i of order) {
 
 $("edit").onclick = () => {
   if (running) return;
-  drafts = slots.map((s) => ({ ...s, rev: 0 }));
+  drafts = slots.map((s) => ({
+    ...s,
+    rev: 0,
+    autoName: fileStem(s.file) || PRESETS.find((p) => p.key === s.key)?.name || "",
+  }));
   for (const i of order) {
     $("name" + i).value = slots[i].name;
     report(i);
