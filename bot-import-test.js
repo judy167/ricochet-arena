@@ -45,14 +45,16 @@ const sample = fs
       ["function decide(){return {}}", "有限"],
       ["function decide(){while(true){}}", "超时"],
       ["function decide(s){return {dx:s.foe.x,dy:0,angle:0,fire:false}}", "TypeError"],
-      [" ".repeat(131073), "128"],
+      [" ".repeat(131073), "脚本为空"],
     ]) {
       await upload(3, src);
       await wait(3, expected);
       A(await p.isDisabled("#apply"));
       A.equal(await p.inputValue("#name2"), "蓝莓");
     }
-    await upload(3, sample);
+    // Put the entry point after the padding to catch rejection or truncation.
+    const largeScript = "/*" + "x".repeat(1024 * 1024) + "*/\n" + sample;
+    await upload(3, largeScript);
     await wait(3, "导入成功");
     A(await p.isEnabled("#apply"));
     await p.click("#apply");
@@ -84,11 +86,11 @@ const sample = fs
       g.step([{ mastery: "ice" }, { mastery: "storm" }]);
       g.p[1].cloak = 100;
       const hidden = g.view(0).foe === null && g.view(0).foes.length === 0;
-      g.p[0].debuffs.frost.stacks = 5;
+      g.p[0].debuffs.frost.stacks = 6;
       const canUse = g.view(0).me.ultReady;
       g.step([{ ult: true }, {}]);
       const armor = g.view(0).me.iceArmorHp;
-      if (g.view(0).me.ultCd !== 29.9 || RULES.panicChance !== 0.1) throw Error("stale rules");
+      if (g.view(0).me.ultCd !== 19.9 || RULES.panicChance !== 0.1) throw Error("stale rules");
       const q0 = g.p[0];
       Object.assign(q0.debuffs.burn, { timer: 450, stacks: 2 });
       q0.panicRoll = () => 0.05;
@@ -119,7 +121,7 @@ const sample = fs
       }
       return { repeat, hidden, canUse, armor };
     });
-    A.deepEqual(result, { repeat: true, hidden: true, canUse: true, armor: 50 });
+    A.deepEqual(result, { repeat: true, hidden: true, canUse: true, armor: 100 });
     A.deepEqual(errors, []);
     console.log(
       "README example, validation recovery, sparse seats, two workers, seed replay, cloak, ice armor and 11/21/31/51 overtime OK",

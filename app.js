@@ -1,18 +1,35 @@
 const $ = (id) => document.getElementById(id),
-  order = [0, 2, 3, 1],
-  positions = ["左上", "右下", "右上", "左下"];
+  order = [0, 2, 3, 1];
 
+// The interface language lives in i18n.js. Seat labels and arena/boost names
+// follow it: the runner only uses them to prefix a bot's error message, the UI
+// shows them as labels.
+const POS_KEYS = ["posTL", "posBR", "posTR", "posBL"];
+const posAt = (i) => T(POS_KEYS[i] ?? "posTL");
+const mapSkin = (map) => {
+  const s = ARENA_SKINS[(map.skin ?? 0) % ARENA_SKINS.length];
+  return pick(s.name, s.nameEn);
+};
+const mapBoost = (map) => (map.boostLabel ? pick(map.boostLabel, map.boostLabelEn) : "");
+
+// label/name hold i18n keys (see i18n.js) and are resolved on every render,
+// so the preset buttons and the auto-filled names follow the language.
 const PRESETS = [
-  { key: 1, id: "rush", label: "突击", name: "烈焰突击" },
-  { key: 2, id: "sniper", label: "弹射", name: "棱镜狙击" },
-  { key: 3, id: "phantom", label: "刺客", name: "幽影刺客" },
-  { key: 4, id: "guardian", label: "守卫", name: "寒冰守卫" },
+  { key: 1, id: "rush", label: "pRush", name: "pRushName" },
+  { key: 2, id: "sniper", label: "pSniper", name: "pSniperName" },
+  { key: 3, id: "phantom", label: "pPhantom", name: "pPhantomName" },
+  { key: 4, id: "guardian", label: "pGuardian", name: "pGuardianName" },
 ];
-const defaultName = (i) => PRESETS[i]?.name || "选手" + (i + 1);
+const fileStem = (name) => (name || "").replace(/\.(?:js|txt)$/i, "").trim().slice(0, 16);
+const presetLabel = (p) => T(p.label);
+const presetName = (p) => T(p.name);
+// a field still holding a preset name in either language was never edited
+const isPresetName = (v) => PRESETS.some((p) => v === I18N.zh[p.name] || v === I18N.en[p.name]);
+const defaultName = (i) => (PRESETS[i] ? presetName(PRESETS[i]) : T("playerN", i + 1));
 
 let slots = teams.map((_, id) => ({
   id,
-  name: PRESETS[id].name,
+  name: presetName(PRESETS[id]),
   key: PRESETS[id].key,
   code: sources[PRESETS[id].id] || "",
   file: "",
@@ -39,13 +56,11 @@ const hudCache = {
   ammo: ["", "", "", ""],
   hp: [-1, -1, -1, -1],
   round: "",
-  seed: "",
   mastery: ["", "", "", ""],
 };
 
 const players = () => slots.filter((s) => s.code);
 const seeds = new Set();
-let matchSeedLog = [];
 let activeRefereeInput = "";
 
 function hashSeedStr(str) {
@@ -79,7 +94,6 @@ function randomMap() {
     } while (seeds.has(n));
   }
   seeds.add(n);
-  matchSeedLog.push(n);
   const roundSeats = season ? season.seatsForRound() : players().map((s) => s.id);
   return arena(n, roundSeats);
 }
@@ -109,12 +123,12 @@ function score(p, force = false) {
     }
     let ammoHtml = "";
     if (o && o.hp > 0) {
-      if (o.mastery === "lava") ammoHtml += '<em class="el-m el-fire" title="精通火域">精火</em>';
-      else if (o.mastery === "ice") ammoHtml += '<em class="el-m el-ice" title="精通冰域">精冰</em>';
-      else if (o.mastery === "storm") ammoHtml += '<em class="el-m el-bolt" title="精通雷域">精雷</em>';
-      if (o.ammo?.fire > 0) ammoHtml += '<em class="el-fire">火弹</em>';
-      if (o.ammo?.ice > 0) ammoHtml += '<em class="el-ice">冰弹</em>';
-      if (o.ammo?.lightning > 0) ammoHtml += '<em class="el-bolt">雷弹</em>';
+      if (o.mastery === "lava") ammoHtml += `<em class="el-m el-fire" title="${T("masteryLavaTitle")}">${T("masteryLava")}</em>`;
+      else if (o.mastery === "ice") ammoHtml += `<em class="el-m el-ice" title="${T("masteryIceTitle")}">${T("masteryIce")}</em>`;
+      else if (o.mastery === "storm") ammoHtml += `<em class="el-m el-bolt" title="${T("masteryStormTitle")}">${T("masteryStorm")}</em>`;
+      if (o.ammo?.fire > 0) ammoHtml += `<em class="el-fire">${T("ammoLava")}</em>`;
+      if (o.ammo?.ice > 0) ammoHtml += `<em class="el-ice">${T("ammoIce")}</em>`;
+      if (o.ammo?.lightning > 0) ammoHtml += `<em class="el-bolt">${T("ammoStorm")}</em>`;
     }
     if (force || hudCache.ammo[i] !== ammoHtml) {
       hudCache.ammo[i] = ammoHtml;
@@ -122,39 +136,24 @@ function score(p, force = false) {
       if (ammoEl) ammoEl.innerHTML = ammoHtml;
     }
   }
-  const skinName = world?.map ? ARENA_SKINS[(world.map.skin ?? 0) % ARENA_SKINS.length].name : "";
-  const boost = world?.map?.boostLabel || "";
-  const esc = frame?.escalation || 0;
-  const dmgText = esc > 0 ? ` · 特效×${(frame.dmgScale || 1).toFixed(2).replace(/\.?0+$/, "")}` : "";
-  const roundPrefix = season
-    ? season.overtime
-      ? `加赛决胜 第 ${season.round} 局`
-      : `第 ${season.round} / ${season.count} 局`
-    : "";
-  const roundText = roundPrefix
-    ? `${roundPrefix} · ${skinName}${dmgText || " · " + boost}`
-    : skinName
-      ? `${skinName} · ${boost}`
-      : "";
-  if (force || hudCache.round !== roundText) {
-    hudCache.round = roundText;
-    $("round").textContent = roundText;
-  }
-  const curSeed = world?.map?.seed;
-  const seedLabel =
-    curSeed != null
-      ? activeRefereeInput
-        ? `裁判种子:${activeRefereeInput} · #${curSeed}`
-        : `种子 #${curSeed}`
-      : "";
-  if (force || hudCache.seed !== seedLabel) {
-    hudCache.seed = seedLabel;
-    const tag = $("seedTag");
-    if (tag) {
-      tag.textContent = seedLabel;
-      tag.style.display = seedLabel ? "inline-flex" : "none";
-    }
-  }
+  updateRound();
+}
+
+function updateRound(round = season?.round, overtime = season?.overtime) {
+  const map = world.map;
+  const key = [lang,round,season?.count,overtime,map.skin].join("/");
+  if (hudCache.round === key) return;
+  hudCache.round = key;
+  const skinName = mapSkin(map);
+  const [title,detail] = mapBoost(map).split(" · ");
+  const [symbol,color] = {
+    lava: ["flame","#ffa16e"], ice: ["snowflake","#79d7f3"], storm: ["bolt","#c4a3ff"],
+  }[map.boostType];
+  const counter = !season ? "" : '<span class="counter">' +
+    (overtime ? T("roundOvertime", "<strong>"+round+"</strong>") :
+      T("roundN", "<strong>"+round+"</strong>", season.count).replace(" / ", "<i>/</i>")) + "</span>";
+  $("round").innerHTML = counter + '<span class="mapName">'+skinName+'</span>' +
+    '<span class="boost" style="--element:'+color+'">'+icon(symbol)+'<b>'+title+'</b><span class="divider"> · </span><span class="detail">'+detail+'</span></span>';
 }
 
 function banner(text = "", variant = "") {
@@ -165,13 +164,16 @@ function banner(text = "", variant = "") {
 
 function updatePauseUI() {
   const btn = $("pause");
-  btn.innerHTML = `${icon(paused ? "player-play-filled" : "pause")}<span>${paused ? "继续" : "暂停"}</span>`;
+  btn.innerHTML = icon(paused ? "player-play-filled" : "pause");
+  btn.disabled = !running;
+  btn.title = T(paused ? "resume" : "pause");
   btn.setAttribute("aria-pressed", String(paused));
+  btn.setAttribute("aria-label", T(paused ? "resume" : "pause"));
   $("pausePill").hidden = !paused || !running;
 }
 
 function syncMusic() {
-  sound.music(world?.map.skin, running && !paused && !document.hidden);
+  sound.music(world?.map.skin, running && !paused && !document.hidden && sound.volume("music") > 0);
 }
 document.addEventListener("visibilitychange",syncMusic);
 function setPaused(val) {
@@ -237,7 +239,7 @@ function nextRound() {
   try {
     for (const seatId of world.map.seats) {
       const s = slots[seatId];
-      workers.push(runner(s.code, positions[s.id] + " " + s.name));
+      workers.push(runner(s.code, posAt(s.id) + " " + s.name));
     }
     pump();
   } catch (e) {
@@ -277,24 +279,27 @@ async function pump() {
   }
 }
 
+function winnerText() {
+  const top = season.leaders;
+  if (!season.wins[top[0]]) return T("drawMatch");
+  const names = top.map(i => slots[i].name).join(pick("、", ", "));
+  return names + " " + T(top.length > 1 ? "winTie" : "win");
+}
+
 function result(now) {
   const id = world.winner;
   const round = season.round;
+  const overtime = season.overtime;
   season.end(id);
   score(frame.p, true);
-  const skinName = world?.map ? ARENA_SKINS[(world.map.skin ?? 0) % ARENA_SKINS.length].name : "";
-  const boost = world?.map?.boostLabel || "";
-  $("round").textContent = (season.overtime ? `加赛决胜 第 ${round} 局` : `第 ${round} / ${season.count} 局`) + ` · ${skinName} · ${boost}`;
-  hudCache.round = $("round").textContent;
+  updateRound(round, overtime);
   dispose();
   if (season.finished) {
-    const top = season.leaders;
-    const names = top.map((i) => slots[i].name).join("、");
-    finish(!season.wins[top[0]] ? "全场平局" : names + (top.length > 1 ? " 并列获胜" : " 获胜"));
+    finish(winnerText());
     sound.play("win");
   } else {
-    const otNotice = season.overtime && round === season.count ? " · 并列加赛！" : "";
-    banner((id === null ? "本局平局" : slots[id].name + " 胜") + otNotice, "small");
+    const otNotice = season.overtime && round === season.count ? T("tieNotice") : "";
+    banner((id === null ? T("drawGame") : T("nameWin", slots[id].name)) + otNotice, "small");
     between = now + Math.max(380, 950 / +$("speed").value);
   }
 }
@@ -338,8 +343,8 @@ function loop(now) {
 
 let lastPaint = 0;
 
-$("start").onclick = () => {
-  if (running || players().length < 2 || $("editor").open) return;
+function startMatch() {
+  if (players().length < 2 || $("editor").open || $("library").open) return;
   sound.enable();
   sound.play("start");
   running = true;
@@ -347,19 +352,39 @@ $("start").onclick = () => {
   document.body.classList.add("running");
   updatePauseUI();
   seeds.clear();
-  matchSeedLog = [];
   activeRefereeInput = ($("seedInput")?.value || "").trim();
   season = series(
     players().map((s) => s.id),
     count,
   );
   nextRound();
+}
+
+function stopMatch() {
+  if (!running) return;
+  running = false;
+  paused = false;
+  season = null;
+  document.body.classList.remove("running");
+  resetBoard();
+  updatePauseUI();
+  syncMusic();
+}
+
+$("start").onclick = () => {
+  if (!running) startMatch();
 };
+
+$("restart").onclick = () => {
+  if (running) startMatch();
+};
+
+$("stop").onclick = stopMatch;
 
 $("pause").onclick = () => setPaused(!paused);
 
 window.addEventListener("keydown", (e) => {
-  if (e.code === "Space" && running && !$("editor").open && !document.activeElement?.matches("input[type=text]")) {
+  if (e.code === "Space" && running && !$("editor").open && !e.repeat && !e.target.closest("input,select,button:not(#pause),#settingsPanel")) {
     e.preventDefault();
     setPaused(!paused);
   }
@@ -373,29 +398,32 @@ for (const el of $("counts").children)
     }
   };
 
-function audioIcon() {
-  const percent = Math.round(sound.volume*100);
-  $("volume").value=percent;
-  $("volume").title="音量 "+percent+"%";
-  $("volume").setAttribute("aria-valuetext",percent+"%");
-  $("sound").title=sound.muted ? "恢复声音" : "静音";
-  $("sound").innerHTML = icon(sound.muted ? "volume-off" : "volume");
-  $("sound").setAttribute("aria-label", sound.muted ? "打开声音" : "静音");
+const renderLevels = [];
+for (const key of ["music", "effects"]) {
+  const slider = $(key+"Volume"), mute = $(key+"Mute");
+  function renderLevel() {
+    const level = Math.round(sound.volume(key) * 100);
+    slider.value = level;
+    slider.style.setProperty("--level", level + "%");
+    slider.setAttribute("aria-valuetext", level + "%");
+    mute.innerHTML = icon(key === "music" ? (level ? "music" : "music-off") : (level ? "volume" : "volume-off"));
+    mute.setAttribute("aria-pressed", String(!level));
+    mute.title = T(level ? "muteChannel" : "unmuteChannel", T(key));
+    mute.setAttribute("aria-label", mute.title);
+    if (key === "music") syncMusic();
+  }
+  slider.oninput = () => {
+    sound.setVolume(key, Number(slider.value) / 100);
+    renderLevel();
+  };
+  mute.onclick = () => { sound.toggle(key); renderLevel(); };
+  renderLevels.push(renderLevel);
+  renderLevel();
 }
-$("sound").onclick = () => {
-  sound.toggle();
-  syncMusic();
-  audioIcon();
-};
-audioIcon();
-$("volume").oninput=()=>{
-  sound.setVolume(+$("volume").value/100);
-  audioIcon();
-};
 const root=document.documentElement;
 function updateScreen() {
   const full=!!document.fullscreenElement || root.classList.contains("theater");
-  const label=full?"退出全屏":"全屏";
+  const label=T(full?"exitFullscreen":"fullscreen");
   $("fullscreen").innerHTML=icon(full?"shrink":"expand");
   $("fullscreen").setAttribute("aria-label",label);
   $("fullscreen").title=label+" (F)";
@@ -412,8 +440,14 @@ async function switchScreen(){
 $("fullscreen").onclick=switchScreen;
 document.addEventListener("fullscreenchange",updateScreen);
 window.addEventListener("keydown",e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$("editor").open) return;
-  if(e.code==="Escape" && root.classList.contains("theater")) switchScreen();
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$("editor").open||$("library").open) return;
+  if (e.code === "Escape") {
+    if (panelOpen) {
+      const trigger = panelOpen.trigger;
+      showPanel(null);
+      trigger.focus();
+    } else if (root.classList.contains("theater")) switchScreen();
+  }
   if(e.code==="KeyF" && !e.target.matches("input[type=text]")) {
     e.preventDefault();
     switchScreen();
@@ -421,65 +455,79 @@ window.addEventListener("keydown",e=>{
 });
 updateScreen();
 
-$("guideBtn").innerHTML = icon("info");
-$("guideBtn").onclick = (e) => {
-  e.stopPropagation();
-  const pop = $("guidePop");
-  const willOpen = pop.hidden;
-  pop.hidden = !willOpen;
-  $("guideBtn").setAttribute("aria-pressed", String(willOpen));
-};
-document.addEventListener("click", (e) => {
-  const pop = $("guidePop");
-  if (!pop.hidden && !pop.contains(e.target) && e.target !== $("guideBtn") && !$("guideBtn").contains(e.target)) {
-    pop.hidden = true;
-    $("guideBtn").setAttribute("aria-pressed", "false");
+// These panels live outside the game loop. They never call setPaused or stop audio.
+let panelOpen = null;
+function placeSettings() {
+  const panel = $("settingsPanel");
+  if (!panel.hidden) {
+    const space = panel.closest("header").getBoundingClientRect().top;
+    panel.classList.toggle("above", space >= panel.offsetHeight + 5);
   }
-});
+}
+new ResizeObserver(placeSettings).observe(document.querySelector("main"));
+window.addEventListener("resize", placeSettings);
+function showPanel(next) {
+  if (panelOpen) {
+    panelOpen.panel.hidden = true;
+    panelOpen.trigger.setAttribute("aria-expanded","false");
+  }
+  panelOpen = next;
+  if (next) {
+    next.panel.hidden = false;
+    placeSettings();
+    next.trigger.setAttribute("aria-expanded","true");
+  }
+}
+for (const [button, panel, glyph] of [
+  ["guideBtn", "guidePop", "info"],
+  ["settingsBtn", "settingsPanel", "settings"],
+]) {
+  const item = { trigger: $(button), panel: $(panel) };
+  item.trigger.innerHTML = icon(glyph);
+  item.trigger.onclick = () => showPanel(panelOpen === item ? null : item);
+}
+function dismissOutside(e) {
+  if (panelOpen && !panelOpen.panel.contains(e.target) && !panelOpen.trigger.contains(e.target))
+    showPanel(null);
+}
+document.addEventListener("pointerdown",dismissOutside);
+document.addEventListener("focusin",dismissOutside);
 
+// Icons and colours are shared; the wording comes from legendRows().
 const legendItems = [
-  ["info", "#ffcf4a", "地形", "三域原地蔓延，交叠时效果叠加。每 10 秒持续伤害 ×1.5，最多 4 次"],
-  ["flame", "#ff6f2e", "火域", "持续灼烧，叠满 3 层获得火弹"],
-  ["snowflake", "#5ce1ff", "冰域", "降低移速，3 层获冰弹。极寒冰甲吸收 50 点伤害"],
-  ["bolt", "#c785ff", "雷域", "无法射击+雷伤，3层获雷弹（麻痹+连锁闪电）"],
-  ["cross", "#ff4d5a", "血包", "每10秒刷新，回复40生命值"],
-  ["ghost", "#9bd6ff", "隐身", "近距背刺100%命中×1.95伤；受伤自动破隐"],
-  ["shield-check", "#58f0c6", "护盾", "吸收65点伤害；击杀随机掉落敌方Buff"],
-  ["ricochet", "#ff9f43", "弹射", "+2次反弹且每次反弹增伤18%"],
-  ["wind", "#7cff7a", "疾风", "+35%移速并减缓减速效果"],
-  ["heart", "#ff5e9c", "汲取", "38%伤害吸血 + 15%弹速"],
+  ["info", "#ffcf4a"],
+  ["flame", "#ff6f2e"],
+  ["snowflake", "#5ce1ff"],
+  ["bolt", "#c785ff"],
+  ["cross", "#ff4d5a"],
+  ["ghost", "#9bd6ff"],
+  ["shield-check", "#58f0c6"],
+  ["ricochet", "#ff9f43"],
+  ["wind", "#7cff7a"],
+  ["heart", "#ff5e9c"],
 ];
-$("guideList").innerHTML = legendItems
-  .map(
-    ([ic, col, name, desc]) =>
-      `<div class="gRow"><span class="gIc" style="color:${col}">${icon(ic)}</span><b>${name}</b><span>${desc}</span></div>`,
-  )
-  .join("");
+function renderLegend() {
+  $("guideList").innerHTML = legendItems
+    .map(([ic, col], i) => {
+      const [name, desc] = legendRows()[i] ?? ["", ""];
+      return `<div class="gRow"><span class="gIc" style="color:${col}">${icon(ic)}</span><b>${name}</b><span>${desc}</span></div>`;
+    })
+    .join("");
+}
+renderLegend();
 
 $("banner").insertAdjacentHTML("afterbegin", icon("trophy"));
 $("edit").insertAdjacentHTML("afterbegin", icon("users"));
 $("start").insertAdjacentHTML("afterbegin", icon("player-play-filled"));
-$("speed").before(document.createRange().createContextualFragment(icon("chevrons-right")));
+$("speed").onchange = () => { $("speedText").textContent = $("speed").value + "×"; };
+$("speed").onchange();
+$("restart").innerHTML = `${icon("refresh")}<span data-i18n="restart">${T("restart")}</span>`;
+$("stop").innerHTML = `${icon("player-stop-filled")}<span data-i18n="stop">${T("stop")}</span>`;
+
 $("close").innerHTML = icon("x");
 portrait($("mark"), "#ffcf4a", false, 0);
 updatePauseUI();
-$("seedTag").onclick = async () => {
-  if (!world?.map?.seed) return;
-  const txt = activeRefereeInput
-    ? `裁判种子: ${activeRefereeInput} (本局 #${world.map.seed})`
-    : `本局种子: ${world.map.seed} | 序列: [${matchSeedLog.join(", ")}]`;
-  try {
-    await navigator.clipboard?.writeText(activeRefereeInput || String(world.map.seed));
-    $("seedTag").textContent = "已复制 · " + (activeRefereeInput || "#" + world.map.seed);
-    setTimeout(() => {
-      hudCache.seed = "";
-      if (frame) score(frame.p, true);
-    }, 1200);
-  } catch {
-    prompt("复制裁判种子：", txt);
-  }
-};
-
+initLibrary();
 let drafts = [];
 function ready(d) {
   return Boolean(d.code) && !d.busy;
@@ -490,15 +538,16 @@ function report(i) {
     msg = $("msg" + i);
   el.dataset.state = d.busy ? "busy" : d.error ? "error" : ready(d) ? "ready" : "empty";
   msg.textContent = d.busy
-    ? "正在检查…"
-    : d.error || (d.file ? "导入成功 · " + d.file : d.code ? "已就绪" : "未加入");
+    ? T("checking")
+    : d.error || (d.file ? T("importedMsg", d.file) : d.code ? T("readyMsg") : T("emptyMsg"));
+  if (d.unsaved) msg.textContent += " · " + T("autoFailed");
   if (ready(d)) msg.insertAdjacentHTML("afterbegin", icon("check"));
   for (const pr of PRESETS)
     $("preset" + i + "-" + pr.key).setAttribute("aria-pressed", String(d.key === pr.key));
   $("clear" + i).disabled = !(d.busy || d.code || d.error);
   const n = drafts.filter(ready).length;
   $("apply").disabled = n < 2;
-  $("ready").textContent = n < 2 ? "至少需要 2 位选手" : n + " 位选手已就绪";
+  $("ready").textContent = n < 2 ? T("needTwo") : T("readyN", n);
 }
 function cancelProbe(d) {
   d.rev++;
@@ -506,30 +555,48 @@ function cancelProbe(d) {
   d.probe = null;
   d.busy = false;
 }
-async function choose(i, key, file) {
+async function choose(i, key, file, savedName = "") {
   const d = drafts[i];
   cancelProbe(d);
   const rev = d.rev;
-  Object.assign(d, { key, code: "", file: "", error: "", busy: !!(key || file) });
+  Object.assign(d, { key, code: "", file: "", error: "", unsaved: false, busy: !!(key || file || savedName) });
   report(i);
   if (!d.busy) return;
   let probe;
   try {
-    if (file && file.size > 131072) throw Error("文件超过 128 KiB");
     const presetObj = PRESETS.find((p) => p.key === key);
-    const code = file ? await file.text() : sources[presetObj.id];
+    const code = savedName ? await readScript(savedName) : file ? await file.text() : sources[presetObj.id];
     if (rev !== d.rev) return;
-    if (!code.trim()) throw Error("脚本为空");
-    probe = d.probe = runner(code, positions[i]);
+    if (!code.trim()) throw Error(T("errEmpty"));
+    probe = d.probe = runner(code, posAt(i));
     const trial = game(arena(46, [i, i ^ 1]));
     const move = await probe.ask(trial.view(0));
     trial.step([move]);
     trial.p[1].cloak = 100;
     await probe.ask(trial.view(0));
     if (rev === d.rev) {
-      Object.assign(d, { code, file: file?.name || "" });
-      if (presetObj && (!$("name" + i).value.trim() || PRESETS.some((p) => p.name === $("name" + i).value.trim()))) {
-        $("name" + i).value = presetObj.name;
+      probe.close();
+      probe = d.probe = null;
+      let sourceName = file?.name || savedName;
+      if (file) {
+        try {
+          sourceName = await storeScript(file.name, code);
+          refreshSavedMenus();
+        } catch {
+          if (rev === d.rev) d.unsaved = true;
+        }
+        if (rev !== d.rev) return;
+      }
+      Object.assign(d, { code, file: sourceName });
+      const curName = $("name" + i).value.trim();
+      const isAuto =
+        !curName ||
+        isPresetName(curName) ||
+        (d.autoName && curName === d.autoName);
+      const nextName = sourceName ? fileStem(sourceName) : presetName(presetObj);
+      if (nextName && isAuto) {
+        $("name" + i).value = nextName;
+        d.autoName = nextName;
       }
     }
   } catch (e) {
@@ -554,17 +621,22 @@ for (const i of order) {
     "beforeend",
     `<div id="label${i}" class="label ${right ? "right" : ""}" style="--team:${teams[i]}"><i></i><div class="labelInfo"><div class="labelTop"><span id="n${i}"></span><span class="ammoTags" id="ammo${i}"></span></div><div class="hpTrack"><div class="hpFill" id="hpbar${i}"></div></div></div><b id="wins${i}"></b></div>`,
   );
-  const presetBtns = PRESETS.map((pr) => `<button id="preset${i}-${pr.key}">${pr.label}</button>`).join("");
+  const presetBtns = PRESETS.map((pr) => `<button id="preset${i}-${pr.key}">${presetLabel(pr)}</button>`).join("");
   $("seats").insertAdjacentHTML(
     "beforeend",
-    `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${positions[i]}">
- <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${positions[i]}选手名" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="移除${positions[i]}选手">${icon("x")}</button></div>
- <div class="options">${presetBtns}<button id="import${i}">${icon("upload")}导入</button></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
+    `<section class="seat" id="seat${i}" style="--team:${teams[i]}" aria-label="${posAt(i)}">
+ <div class="seatHead"><canvas id="tank${i}" width="100" height="100"></canvas><input id="name${i}" type="text" maxlength="16" autocomplete="off" aria-label="${T("nameAria", posAt(i))}" placeholder="${defaultName(i)}"><button id="clear${i}" class="square" aria-label="${T("removePos", posAt(i))}">${icon("x")}</button></div>
+ <div class="options">${presetBtns}<div class="importRow"><button id="import${i}">${icon("upload")}${T("importBtn")}</button><select id="saved${i}" disabled></select></div></div><input type="file" id="file${i}" accept=".js,.txt" hidden><div class="msg" role="status" id="msg${i}"></div></section>`,
   );
   portrait($("tank" + i), teams[i], right, i % 6);
   $("clear" + i).onclick = () => choose(i, 0);
   for (const pr of PRESETS) $("preset" + i + "-" + pr.key).onclick = () => choose(i, pr.key);
   $("import" + i).onclick = () => $("file" + i).click();
+  $("saved" + i).onchange = e => {
+    const name = e.target.value;
+    e.target.value = "";
+    if (name) choose(i, 0, null, name);
+  };
   $("file" + i).onchange = (e) => {
     const f = e.target.files[0];
     e.target.value = "";
@@ -574,11 +646,16 @@ for (const i of order) {
 
 $("edit").onclick = () => {
   if (running) return;
-  drafts = slots.map((s) => ({ ...s, rev: 0 }));
+  drafts = slots.map((s) => ({
+    ...s,
+    rev: 0,
+    autoName: fileStem(s.file) || (s.key ? presetName(PRESETS[s.key - 1]) : ""),
+  }));
   for (const i of order) {
     $("name" + i).value = slots[i].name;
     report(i);
   }
+  refreshSavedMenus();
   $("editor").showModal();
 };
 function discard() {
@@ -617,11 +694,48 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) {
     $("editor").close();
     document.body.classList.remove("running");
+    updatePauseUI();
     season = null;
     resetBoard();
   }
 });
+// ── language switch ─────────────────────────────────────────────────────────
+// template.html carries data-i18n attributes for the static text; everything
+// built here has to be redrawn by hand.
+function relabelSeats() {
+  for (let i = 0; i < 4; i++) {
+    const inp = $("name" + i);
+    if (!inp) continue;
+    // Do not copy discarded edits or translate imported file names.
+    const slot = slots[i];
+    const preset = PRESETS.find(p => p.key === slot.key);
+    if (preset && isPresetName(slot.name)) slot.name = presetName(preset);
+    if (!drafts[i]) inp.value = slot.name;
+    $("seat" + i).setAttribute("aria-label", posAt(i));
+    inp.setAttribute("aria-label", T("nameAria", posAt(i)));
+    inp.placeholder = defaultName(i);
+    $("clear" + i).setAttribute("aria-label", T("removePos", posAt(i)));
+    $("import" + i).innerHTML = `${icon("upload")}${T("importBtn")}`;
+    for (const pr of PRESETS) $("preset" + i + "-" + pr.key).textContent = presetLabel(pr);
+  }
+}
+afterLangChange = () => {
+  renderLegend();
+  relabelSeats();
+  for (let i = 0; i < 4; i++) if (drafts[i]) report(i);
+  updatePauseUI();
+  renderLevels.forEach(render => render());
+  updateScreen();
+  if (frame) score(frame.p, true);
+  if (season?.finished) banner(winnerText());
+};
+for (const btn of document.querySelectorAll("#langRow button")) btn.onclick = () => setLang(btn.dataset.lang);
+
 resetBoard();
 requestAnimationFrame(loop);
 
-loadMaterials();
+if (musicData === null) {
+  window.addEventListener("load", () => setTimeout(loadMaterials, 0), { once: true });
+} else {
+  loadMaterials();
+}

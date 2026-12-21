@@ -9,13 +9,18 @@ const surfaceColors = {
 function loadMaterials() {
   return Promise.all(Object.entries(materialData).map(async ([name,url]) => {
     const img = new Image();
+    if (musicData === null && location.protocol !== "file:") img.crossOrigin = "anonymous";
+    img.fetchPriority = "low";
     img.src = url;
-    await img.decode();
-    textures[name] = img;
-  })).then(() => {
-    cached = null;
-    draw(world.map,frame);
-  }).catch(err => console.warn("地表材质加载失败",err));
+    try {
+      await img.decode();
+      textures[name] = img;
+      if (name === "rock") cached = null;
+      draw(world.map,frame);
+    } catch (err) {
+      console.warn("地表材质加载失败", name, err);
+    }
+  }));
 }
 
 function drawBedrock(c,theme,rng) {

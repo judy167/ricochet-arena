@@ -2,12 +2,12 @@
 const BUFF_TYPES = ["shield", "power", "prism", "cloak", "haste", "ricochet", "vamp"];
 const WALL_STYLES = ["armor", "bevel", "hazard", "tech"];
 const SKIN_BOOSTS = [
-  { type: "storm", label: "雷域强化 · 连锁高伤" },
-  { type: "lava", label: "火域强化 · 灼烧加伤" },
-  { type: "ice", label: "冰域强化 · 极寒易冻" },
-  { type: "storm", label: "雷域强化 · 麻痹延时" },
-  { type: "lava", label: "火域强化 · 烈焰延时" },
-  { type: "ice", label: "冰域强化 · 霜蚀加伤" },
+  { type: "storm", label: "雷域强化 · 连锁高伤", labelEn: "Bolt field · chain damage" },
+  { type: "lava", label: "火域强化 · 灼烧加伤", labelEn: "Fire field · stronger burn" },
+  { type: "ice", label: "冰域强化 · 极寒易冻", labelEn: "Ice field · higher freeze chance" },
+  { type: "storm", label: "雷域强化 · 麻痹延时", labelEn: "Bolt field · longer stun" },
+  { type: "lava", label: "火域强化 · 烈焰延时", labelEn: "Fire field · longer burn" },
+  { type: "ice", label: "冰域强化 · 霜蚀加伤", labelEn: "Ice field · frostbite damage" },
 ];
 
 // High-quality Mulberry32 PRNG (no LCG low-bit correlation, reproducible per seed)
@@ -269,6 +269,7 @@ function arena(seed, seats = [0, 1]) {
     skin,
     boostType: boostInfo.type,
     boostLabel: boostInfo.label,
+    boostLabelEn: boostInfo.labelEn,
     tankSkins,
     wallStyle: mapStyle,
   };

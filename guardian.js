@@ -8,7 +8,7 @@ function decide(s, m) {
     min = Math.min,
     max = Math.max;
   const mastery = "ice";
-  if (me.panic > 0) {
+  if (me.panic > 0 || me.iceStasis > 0) {
     m.escT = m.stuckT = m.dx = m.dy = 0; m.lx = null;
     return {dx:0,dy:0,angle:me.angle,fire:false,ult:false,mastery};
   }
@@ -54,7 +54,7 @@ function decide(s, m) {
   // 用真实边界找最近的安全入口，避开重叠异系及即将消失的地形。
   const onIce = mastery !== "ice" && me.zones?.includes("ice");
   const stack = me.debuffs?.["frost"]?.stacks ?? 0;
-  const preparing = me.ultCd <= 3 && me.ultStacks < 5 && !me.iceArmorHp;
+  const preparing = me.ultCd <= 3 && me.ultStacks < s.rules.ultCost && !me.iceArmorHp;
   const refill = (me.ammo?.["ice"] || 0) < 1.5 && (me.ammoCd?.["ice"] || 0) < 2 && stack < 3;
   const need = preparing || refill;
   let inlet = null;
@@ -281,7 +281,7 @@ function decide(s, m) {
   m.dy = bdy;
   const ult = Boolean(me.ultReady && !me.ultCd && (underLOS || me.hp < 178 || balls.some(b => !b.mine && hypot(b.x-me.x,b.y-me.y)<220) || dFoe < 345));
   // 距大招仅差一层时留弹；近战、收割和隐身出手优先。
-  if (preparing && me.ultStacks === 4 && me.zones?.includes(mastery) &&
+  if (preparing && me.ultStacks === s.rules.ultCost - 1 && me.zones?.includes(mastery) &&
       me.ammo?.["ice"] && dFoe > 175 && target.hp > 46 && !me.cloak && !me.ultFire) fire = false;
   return { dx: bdx, dy: bdy, angle: aim, fire, mastery: "ice", ult };
 }

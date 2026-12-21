@@ -54,7 +54,7 @@ function decide(s, m) {
   // 用真实边界找最近的安全入口，避开重叠异系及即将消失的地形。
   const onIce = mastery !== "ice" && me.zones?.includes("ice");
   const stack = me.debuffs?.["burn"]?.stacks ?? 0;
-  const preparing = me.ultCd <= 3 && me.ultStacks < 5 && !me.iceArmorHp;
+  const preparing = me.ultCd <= 3 && me.ultStacks < s.rules.ultCost && !me.iceArmorHp;
   const refill = (me.ammo?.["fire"] || 0) < 1.5 && (me.ammoCd?.["fire"] || 0) < 2 && stack < 3;
   const need = preparing || refill;
   let inlet = null;
@@ -122,12 +122,13 @@ function decide(s, m) {
   }
 
   // 智能选靶：优先残血且有射线的目标，兼顾近距离威胁
+  const fireReady = me.ultReady || me.ultFire || me.ammo?.fire;
   let target = foes[0],
     bestTScore = -1e9;
   for (const f of foes) {
     const d = hypot(f.x - me.x, f.y - me.y);
     const sc = (maxHp - f.hp) * 0.5 * 2.5 - d * 0.42 + (hasLOS(me.x, me.y, f.x, f.y) ? 90 : 0);
-    const priority = sc + (f.panic > 0 ? 55 : 0) - (f.mastery === mastery ? 32 : 0);
+    const priority = sc + (f.panic > 0 ? 55 : 0) - (f.mastery === mastery && fireReady ? 110 : 0);
     if (priority > bestTScore) {
       bestTScore = priority;
       target = f;
@@ -281,7 +282,7 @@ function decide(s, m) {
   m.dy = bdy;
   const ult = Boolean(me.ultReady && !me.ultCd && (fire || (hasSight && dFoe < 390) || nearFoes > 1));
   // 距大招仅差一层时留弹；近战、收割和隐身出手优先。
-  if (preparing && me.ultStacks === 4 && me.zones?.includes(mastery) &&
+  if (preparing && me.ultStacks === s.rules.ultCost - 1 && me.zones?.includes(mastery) &&
       me.ammo?.["fire"] && dFoe > 175 && target.hp > 46 && !me.cloak && !me.ultFire) fire = false;
   return { dx: bdx, dy: bdy, angle: aim, fire, mastery: "lava", ult };
 }

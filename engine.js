@@ -23,33 +23,33 @@ const RULES = Object.freeze({
   debuffDuration: 5,
   slowFactor: 0.76,
   slowDuration: 1.8,
-  freezeChance: 0.08,
+  freezeChance: 0.06,
   freezeDuration: 1.6,
   paralyzeDuration: 1.25,
   panicChance: 0.1,
   panicDuration: 3,
-  // Elemental ultimates spend five stacks; cooldown starts on cast.
-  ultCost: 5,
-  ultCooldown: Object.freeze({ lava: 10, storm: 25, ice: 30 }),
+  // Elemental ultimates spend six stacks; cooldown starts on cast.
+  ultCost: 6,
+  ultCooldown: Object.freeze({ lava: 20, storm: 20, ice: 20 }),
   ultFireDuration: 10,
   ultFireRateMult: 4.0,
   ultFireSpeedMult: 1.45,
-  fireBombMult: 2.0,
-  fireBombRadius: 78,
+  fireBombMult: 1.75,
+  fireBombRadius: 100,
   firePoolRadius: 56,
   firePoolDuration: 10,
-  iceArmorHp: 50,
-  iceShatterRange: 175,
-  iceShatterZoneRadius: 88,
-  iceShatterZoneDuration: 7,
-  iceShatterDmg: 21,
-  iceShatterFreezeChance: 0.5,
-  iceShatterFreezeDur: 3.0,
+  iceArmorCap: 100,
+  iceArmorRegen: 0.10,
+  iceArmorRegenInterval: 3,
+  iceArmorParalyzeFactor: 0.4,
+  iceStasisDuration: 3,
+  stormLinkInterval: 2,
   stormBallCount: 3,
   stormBallDuration: 10,
   stormBallLockRange: 108,
-  stormBallSpeed: 84,
-  stormBallZapCd: 1.7,
+  stormBallSpeed: 42,
+  stormBallMinGap: 400,
+  stormBallZapCd: 1.5,
   stormBallDmgMult: 2.0,
   // Elemental ammo upgrade
   ammoTriggerStacks: 3,
@@ -61,7 +61,7 @@ const RULES = Object.freeze({
   elemSpeedMult: 1.5,
   elemRadiusMult: 1.3,
   elemAccBoost: 0.65,
-  chainRange: Infinity,
+  chainRange: 210,
   chainDecay: 0.54,
   chainMaxJumps: 99,
   // Buffs & medkit
@@ -139,12 +139,12 @@ function game(map) {
     fireMult: skin === 1 ? 1.52 : R.fireMult,
     fireDur: skin === 4 ? 1200 : R.ammoDuration * 100,
     frostDps: skin === 5 ? 2.0 : R.frostDps,
-    freezeChance: skin === 2 ? 0.12 : R.freezeChance,
+    freezeChance: skin === 2 ? 0.10 : R.freezeChance,
     slowMax: skin === 2 ? 240 : 180,
     iceDur: skin === 5 ? 1200 : R.ammoDuration * 100,
     shockDps: skin === 3 ? 1.5 : R.shockDps,
     paralyzeMax: skin === 3 ? 160 : 125,
-    chainRange: skin === 0 ? 210 : R.chainRange,
+    chainRange: skin === 0 ? 300 : R.chainRange,
     chainDecay: skin === 0 ? 0.62 : R.chainDecay,
   };
 
@@ -163,7 +163,48 @@ function game(map) {
   let zones = map.zones.map((z) => ({ ...z }));
   const profiles = map.zones.map(geometry.growthProfile);
   let tempZones = [];
+  const stormDamage = R.damage * R.lightningMult * R.stormBallDmgMult;
   let ballLightnings = [];
+  // Each seat has its own referee RNG. Firing and imported actions cannot steer the orbs.
+  const stormRng = Array.from({length: 4}, (_, id) =>
+    geometry.randomStream((map.seed ^ Math.imul(id + 1, 0x37c2f571)) >>> 0));
+
+  function spawnStorm(owner) {
+    const rng = stormRng[p[owner].id];
+    const points = [];
+    // Extra clearance keeps the first bot snapshot separated even during a chase.
+    const gap = R.stormBallMinGap + 10;
+    for (let attempt = 0; attempt < 64; attempt++) {
+      points.length = 0;
+      for (let j = 0; j < R.stormBallCount; j++) {
+        const point = { x: 70 + rng() * 820, y: 55 + rng() * 430 };
+        if (points.some(q => distance(q, point) < gap)) break;
+        points.push(point);
+      }
+      if (points.length === R.stormBallCount) break;
+    }
+    if (points.length !== R.stormBallCount) {
+      // Either orientation of this jittered triangle guarantees > 410 px.
+      const flip = rng() < .5;
+      points.length = 0;
+      for (const x of [70 + rng()*90, 430 + rng()*100, 800 + rng()*90]) {
+        const y = 55 + rng()*50;
+        points.push({x, y: (points.length === 1) === flip ? y : 540-y});
+      }
+    }
+    for (const point of points) {
+      const angle = rng() * 2 * Math.PI;
+      ballLightnings.push({
+        ...point,
+        vx: Math.cos(angle) * R.stormBallSpeed,
+        vy: Math.sin(angle) * R.stormBallSpeed,
+        owner,
+        ttl: R.stormBallDuration * 100,
+        maxTtl: R.stormBallDuration * 100,
+        zapCd: 20,
+      });
+    }
+  }
   let escalation = 0;
   const getDmgScale = () => Math.min(5.0625, 1.5 ** escalation);
 
@@ -208,7 +249,9 @@ function game(map) {
       ultFireShots: 0,
       ultStorm: 0,
       iceArmorHp: 0,
-      iceArmorMax: R.iceArmorHp,
+      iceArmorMax: 0,
+      iceArmorTicks: 0,
+      iceStasis: 0,
       zones: [],
       zoneTick: { lava: 0, ice: 0, storm: 0 },
     };
@@ -277,20 +320,24 @@ function game(map) {
     (o.mastery === "ice" && ["frost", "freeze", "slow"].includes(kind)) ||
     (o.mastery === "storm" && ["shock", "paralyze"].includes(kind));
   const canCast = (o) =>
-    o.hp > 0 && !o.debuffs.panic.timer && o.ultCd === 0 &&
+    o.hp > 0 && !o.iceStasis && !o.debuffs.panic.timer && o.ultCd === 0 &&
     totalDebuffStacks(o) >= R.ultCost && !o.ultFire && o.iceArmorHp <= 0 && !o.ultStorm;
   const updateStatus = (o) => {
     o.zones = zonesAt(o);
     o.zone = o.zones[0];
+    if (o.iceStasis) {
+      o.locked = true;
+      return;
+    }
     if (o.iceArmorHp > 0) {
       o.lock = 0;
       o.debuffs.freeze.timer = 0;
       o.debuffs.freeze.stacks = 0;
-      o.debuffs.paralyze.timer = 0;
-      o.debuffs.paralyze.stacks = 0;
+      const paralyze = o.debuffs.paralyze;
+      paralyze.timer = Math.min(paralyze.timer, Math.round(paralyze.max * R.iceArmorParalyzeFactor));
       o.debuffs.slow.timer = 0;
       o.debuffs.slow.stacks = 0;
-      o.locked = o.debuffs.panic.timer > 0;
+      o.locked = o.debuffs.panic.timer > 0 || o.debuffs.paralyze.timer > 0;
       return;
     }
     if (o.mastery === "storm") o.lock = 0;
@@ -321,8 +368,8 @@ function game(map) {
   }
 
   function applyDebuff(o, kind, addStacks = 1, terrain = false) {
-    if (o.hp <= 0 || (!terrain && immune(o,kind))) return;
-    if (o.iceArmorHp > 0 && (kind === "slow" || kind === "freeze" || kind === "paralyze")) return;
+    if (o.hp <= 0 || o.iceStasis || (!terrain && immune(o,kind))) return;
+    if (o.iceArmorHp > 0 && (kind === "slow" || kind === "freeze")) return;
     const d = o.debuffs[kind];
     if (!d) return;
     if (kind === "burn" && !d.stacks) o.burnClock = 0;
@@ -365,27 +412,22 @@ function game(map) {
     });
   }
 
-  function shatterIceArmor(owner) {
-    const r = R.iceShatterRange;
-    const dmg = R.iceShatterDmg;
-    spawnTempZone(owner.x, owner.y, R.iceShatterZoneRadius, R.iceShatterZoneRadius * 0.92, "ice", R.iceShatterZoneDuration, owner.id);
-    pendingEvents.push({ type: "shatter", x: owner.x, y: owner.y, r, id: owner.id });
-    for (const foe of p) {
-      if (foe === owner || foe.hp <= 0) continue;
-      if (foe.mastery !== "ice" && distance(owner, foe) <= r) {
-        dealDamage(foe, dmg);
-        applyDebuff(foe, "frost", 2);
-        if (foe.hp > 0 && foe.iceArmorHp <= 0 && roll() < R.iceShatterFreezeChance) {
-          foe.debuffs.freeze.timer = Math.round(R.iceShatterFreezeDur * 100);
-          foe.debuffs.freeze.stacks = 1;
-          pendingEvents.push({ type: "freeze", x: foe.x, y: foe.y });
-        }
+  function linkStorm(orbs) {
+    const struck = new Set();
+    for (let i = 0; i < orbs.length; i++) {
+      const a = orbs[i], b = orbs[(i + 1) % orbs.length];
+      const edge = { a: [a.x, a.y], b: [b.x, b.y] };
+      pendingEvents.push({ type: "stormLink", x1: a.x, y1: a.y, x2: b.x, y2: b.y, first: i === 0 });
+      for (const tank of p) {
+        if (tank === p[a.owner] || tank.hp <= 0 || tank.mastery === "storm") continue;
+        if (geometry.dist(tank.x, tank.y, edge).d <= R.radius) struck.add(tank);
       }
     }
+    for (const tank of struck) dealDamage(tank, stormDamage);
   }
 
   function dealDamage(target, amount, ignoreShield = false) {
-    if (target.hp <= 0 || amount <= 0) return 0;
+    if (target.hp <= 0 || target.iceStasis || amount <= 0) return 0;
     let dmg = amount;
     if (!ignoreShield && target.iceArmorHp > 0) {
       const absorbedIce = Math.min(target.iceArmorHp, dmg);
@@ -393,7 +435,11 @@ function game(map) {
       dmg -= absorbedIce;
       if (target.iceArmorHp <= 0) {
         target.iceArmorHp = 0;
-        shatterIceArmor(target);
+        // Status timers tick at the end of this step. Protect the breaking hit
+        // (including overflow) and the full three seconds that follow it.
+        target.iceStasis = R.iceStasisDuration * 100 + 1;
+        pendingEvents.push({ type: "iceStasis", x: target.x, y: target.y, id: target.id });
+        return 0;
       }
     }
     if (dmg <= 0) return 0;
@@ -446,8 +492,9 @@ function game(map) {
     ultCd: o.ultCd / 100,
     ultFire: o.ultFire / 100,
     ultStorm: o.ultStorm / 100,
-    iceArmorHp: Math.round(o.iceArmorHp),
+    iceArmorHp: Math.ceil(o.iceArmorHp),
     iceArmorMax: o.iceArmorMax,
+    iceStasis: o.iceStasis / 100,
     cd: o.cd / (o.power ? Math.round(100 * R.powerRate) : 100),
     lock: o.lock / 100,
     locked: o.locked,
@@ -500,6 +547,7 @@ function game(map) {
       walls: map.walls,
       zones: activeZones.map((z) => ({ ...z, poly: z.poly ? z.poly.map((pt) => [...pt]) : undefined })),
       zoneShadows: [], // Legacy bot API
+      iceShards: [], // Compatibility for scripts written before stasis.
       ballLightnings: ballLightnings.map((bl) => ({ x: bl.x, y: bl.y, owner: p[bl.owner].id, ttl: bl.ttl / 100 })),
       items: items.map(({ x, y, type, ttl, dropped }) => ({
         x,
@@ -601,7 +649,7 @@ function game(map) {
   }
 
   function move(o, a) {
-    if (o.debuffs.freeze.timer > 0) return { x: o.x, y: o.y };
+    if (o.iceStasis || o.debuffs.freeze.timer > 0) return { x: o.x, y: o.y };
     let mult = 1;
     const onIce = o.mastery !== "ice" && o.zones.includes("ice");
     if (onIce) mult *= o.iceArmorHp > 0 ? 0.85 : R.ice;
@@ -696,7 +744,7 @@ function game(map) {
   }
 
   function shoot(o, i, a) {
-    if (o.debuffs.freeze.timer > 0 || o.debuffs.panic.timer > 0) return;
+    if (o.iceStasis || o.debuffs.freeze.timer > 0 || o.debuffs.panic.timer > 0) return;
     o.angle = a.angle;
     if (!a.fire || o.locked || o.cd) return;
 
@@ -796,7 +844,7 @@ function game(map) {
   }
 
   function triggerChainLightning(startTarget, startIdx, ownerIdx, initialDmg) {
-    // Unlimited range global splash ordered from nearest to farthest from the primary hit target!
+    // Resolve targets by distance from the first hit, checking reach at each hop.
     const targets = [];
     for (let k = 0; k < p.length; k++) {
       if (k === startIdx || k === ownerIdx || p[k].hp <= 0 || p[k].mastery === "storm") continue;
@@ -809,6 +857,7 @@ function game(map) {
     for (let jump = 1; jump <= targets.length; jump++) {
       if (dmg < 0.5) break;
       const nxt = targets[jump - 1].tank;
+      if (distance(curr, nxt) > mod.chainRange) break;
       dealDamage(nxt, dmg);
       applyDebuff(nxt, "shock", 1);
       pendingEvents.push({
@@ -939,7 +988,7 @@ function game(map) {
           for (let k = 0; k < p.length; k++) {
             if (k === b.owner || k === idx || p[k].hp <= 0 || p[k].mastery === "lava") continue;
             if (distance(target, p[k]) <= R.fireBombRadius + R.radius) {
-              const splashDealt = dealDamage(p[k], finalDmg * 0.85);
+              const splashDealt = dealDamage(p[k], finalDmg);
               applyDebuff(p[k], "burn", 1);
               if (splashDealt > 0) {
                 pendingEvents.push({ type: "dmg", x: p[k].x, y: p[k].y, dmg: Math.round(splashDealt), elem: "fire", bomb: true });
@@ -983,20 +1032,6 @@ function game(map) {
         if (!o.mastery) {
           o.mastery = a[i]?.mastery || mList[(map.seed + o.id) % 3];
           updateStatus(o);
-          // Start with full 3 stacks + full elemental ammo of the chosen mastery!
-          if (o.mastery === "lava") {
-            o.debuffs.burn.stacks = R.ammoTriggerStacks;
-            o.debuffs.burn.timer = o.debuffs.burn.max;
-            o.ammo.fire = mod.fireDur;
-          } else if (o.mastery === "ice") {
-            o.debuffs.frost.stacks = R.ammoTriggerStacks;
-            o.debuffs.frost.timer = o.debuffs.frost.max;
-            o.ammo.ice = mod.iceDur;
-          } else if (o.mastery === "storm") {
-            o.debuffs.shock.stacks = R.ammoTriggerStacks;
-            o.debuffs.shock.timer = o.debuffs.shock.max;
-            o.ammo.lightning = R.ammoDuration * 100;
-          }
         }
       });
     }
@@ -1024,24 +1059,12 @@ function game(map) {
           o.ultFireShots = 0;
           o.ammo.fire = Math.max(o.ammo.fire, R.ultFireDuration * 100);
         } else if (o.mastery === "ice") {
-          o.iceArmorHp = R.iceArmorHp;
-          o.iceArmorMax = R.iceArmorHp;
+          o.iceArmorHp = o.iceArmorMax = Math.min(o.hp, R.iceArmorCap);
+          o.iceArmorTicks = 0;
           updateStatus(o);
         } else {
           o.ultStorm = R.stormBallDuration * 100;
-          for (let k = 0; k < R.stormBallCount; k++) {
-            const ang = roll() * Math.PI * 2;
-            ballLightnings.push({
-              x: 70 + roll() * 820,
-              y: 55 + roll() * 430,
-              vx: Math.cos(ang) * R.stormBallSpeed,
-              vy: Math.sin(ang) * R.stormBallSpeed,
-              owner: i,
-              ttl: R.stormBallDuration * 100,
-              maxTtl: R.stormBallDuration * 100,
-              zapCd: 20,
-            });
-          }
+          spawnStorm(i);
         }
         pendingEvents.push({ type: "ult", x: o.x, y: o.y, mastery: o.mastery, id: o.id });
       }
@@ -1060,7 +1083,7 @@ function game(map) {
         for (let u = 0; u < p.length; u++) {
           if (!active[u]) continue;
           for (let v = u + 1; v < p.length; v++) {
-            if (!active[v]) continue;
+            if (!active[v] || (p[u].iceStasis && p[v].iceStasis)) continue;
             let dx = n[v].x - n[u].x,
               dy = n[v].y - n[u].y;
             const d = Math.hypot(dx, dy);
@@ -1074,7 +1097,7 @@ function game(map) {
               dx /= d;
               dy /= d;
             }
-            const push = (R.tankSep + 0.2 - d) * 0.52;
+            const push = (R.tankSep + 0.2 - d) * (p[u].iceStasis || p[v].iceStasis ? 1 : 0.52);
             const rvx = n[u].x - p[u].x - (n[v].x - p[v].x);
             const rvy = n[u].y - p[u].y - (n[v].y - p[v].y);
             const cross = dx * rvy - dy * rvx;
@@ -1082,8 +1105,8 @@ function game(map) {
             const tx = -dy * side,
               ty = dx * side;
             const slip = Math.max(0.55, push * 0.9);
-            n[u] = resolveWalls(n[u].x - dx * push + tx * slip, n[u].y - dy * push + ty * slip);
-            n[v] = resolveWalls(n[v].x + dx * push - tx * slip, n[v].y + dy * push - ty * slip);
+            if (!p[u].iceStasis) n[u] = resolveWalls(n[u].x - dx * push + tx * slip, n[u].y - dy * push + ty * slip);
+            if (!p[v].iceStasis) n[v] = resolveWalls(n[v].x + dx * push - tx * slip, n[v].y + dy * push - ty * slip);
           }
         }
         if (!collided) break;
@@ -1131,14 +1154,21 @@ function game(map) {
       });
 
       // Update Storm Ult wandering ball lightnings (3x tank range lowest-HP lock-on, 2x lightning dmg)
-      ballLightnings = ballLightnings.filter((bl) => {
+      let pulses;
+      for (const bl of ballLightnings) {
         bl.ttl--;
-        if (bl.ttl <= 0) return false;
+        // Group by caster and cast age so simultaneous storms never cross-link.
+        if ((bl.maxTtl - bl.ttl) % (R.stormLinkInterval * 100) === 0) {
+          pulses ??= new Map();
+          if (!pulses.has(bl.owner)) pulses.set(bl.owner, []);
+          pulses.get(bl.owner).push(bl);
+        }
+        if (!bl.ttl) continue;
         if (bl.zapCd > 0) bl.zapCd--;
         let lockedTarget = null;
         let lowestHp = Infinity;
         for (let k = 0; k < p.length; k++) {
-          if (k === bl.owner || p[k].hp <= 0 || p[k].mastery === "storm") continue;
+          if (k === bl.owner || p[k].hp <= 0 || p[k].iceStasis || p[k].mastery === "storm") continue;
           const d = distance(bl, p[k]);
           if (d <= R.stormBallLockRange && (p[k].hp < lowestHp || (p[k].hp === lowestHp && p[k].id < (lockedTarget?.id ?? 99)))) {
             lowestHp = p[k].hp;
@@ -1151,8 +1181,7 @@ function game(map) {
           bl.vy = Math.sin(ang) * R.stormBallSpeed * 1.15;
           if (bl.zapCd <= 0) {
             bl.zapCd = Math.round(R.stormBallZapCd * 100);
-            const zapDmg = R.damage * R.lightningMult * R.stormBallDmgMult;
-            dealDamage(lockedTarget, zapDmg);
+            dealDamage(lockedTarget, stormDamage);
             applyDebuff(lockedTarget, "shock", 1);
             if (roll() < 0.35) applyDebuff(lockedTarget, "paralyze", 1);
             pendingEvents.push({
@@ -1164,12 +1193,11 @@ function game(map) {
               jump: 1,
             });
           }
-        } else if (time % 55 === 0) {
-          const turn = (roll() - 0.5) * 1.4;
-          const spd = Math.hypot(bl.vx, bl.vy) || R.stormBallSpeed;
-          const ang = Math.atan2(bl.vy, bl.vx) + turn;
-          bl.vx = Math.cos(ang) * spd;
-          bl.vy = Math.sin(ang) * spd;
+        } else {
+          const turn = time % 55 === 0 ? (stormRng[p[bl.owner].id]() - .5) * 1.4 : 0;
+          const angle = Math.atan2(bl.vy, bl.vx) + turn;
+          bl.vx = Math.cos(angle) * R.stormBallSpeed;
+          bl.vy = Math.sin(angle) * R.stormBallSpeed;
         }
         bl.x += bl.vx / 100;
         bl.y += bl.vy / 100;
@@ -1177,8 +1205,11 @@ function game(map) {
         else if (bl.x > 936) { bl.x = 936; bl.vx = -Math.abs(bl.vx); }
         if (bl.y < 24) { bl.y = 24; bl.vy = Math.abs(bl.vy); }
         else if (bl.y > 516) { bl.y = 516; bl.vy = -Math.abs(bl.vy); }
-        return true;
-      });
+      }
+      if (pulses) {
+        for (const orbs of pulses.values()) linkStorm(orbs);
+      }
+      if (ballLightnings.some(bl => !bl.ttl)) ballLightnings = ballLightnings.filter(bl => bl.ttl > 0);
 
       for (const o of p) {
         if (o.hp > 0) {
@@ -1189,7 +1220,7 @@ function game(map) {
           const dot = ((burnDps + frostDps + shockDps) * dmgScale) / 100;
           if (dot > 0) dealDamage(o, dot);
 
-          const panicNow = o.hp > 0 && fearCheck(o);
+          const panicNow = o.hp > 0 && !o.iceStasis && fearCheck(o);
           for (const dKey of Object.keys(o.debuffs)) {
             const d = o.debuffs[dKey];
             if (d.timer > 0) {
@@ -1216,6 +1247,11 @@ function game(map) {
             o.fleeTicks=0;
             pendingEvents.push({type:"panic",id:o.id,x:o.x,y:o.y});
           }
+          if (o.iceArmorHp > 0 && ++o.iceArmorTicks === R.iceArmorRegenInterval * 100) {
+            o.iceArmorTicks = 0;
+            o.iceArmorHp = Math.min(o.iceArmorMax, o.iceArmorHp + o.iceArmorMax * R.iceArmorRegen);
+          }
+          if (o.iceStasis > 0) o.iceStasis--;
           if (o.ultCd > 0) o.ultCd--;
           if (o.ultFire > 0) o.ultFire--;
           if (o.ultStorm > 0) o.ultStorm--;

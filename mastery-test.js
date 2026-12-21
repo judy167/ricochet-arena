@@ -2,9 +2,9 @@ const A = require("node:assert/strict"),
   { game, RULES } = require("./engine"),
   { arena } = require("./arena");
 const cases = [
-  ["ice", "frost", 30],
-  ["storm", "shock", 25],
-  ["lava", "burn", 10],
+  ["ice", "frost", 20],
+  ["storm", "shock", 20],
+  ["lava", "burn", 20],
 ];
 function setup(types = [], seed = 7) {
   const map = arena(seed);
@@ -27,9 +27,9 @@ for (const [kind, k] of cases) {
   g.step([{ mastery: kind, dx: 1 }]);
   A.equal(o.x, 255, kind + " normal speed");
   A.equal(o.locked, false);
-  A.equal(o.debuffs[k].stacks, 4, kind + " first stack in 0.1s");
+  A.equal(o.debuffs[k].stacks, 1, kind + " first stack in 0.1s");
   for (let i = 0; i < 5; i++) g.step([{ dx: 1 }]);
-  A.equal(o.debuffs[k].stacks, 5);
+  A.equal(o.debuffs[k].stacks, 2);
   A.equal(o.hp, 200);
   A.equal(o.x, 330);
   g.step([{ fire: true }]);
@@ -50,12 +50,13 @@ for (const [kind, k] of cases) {
   const g = setup();
   g.p[1].x = 360;
   g.p[1].y = 270;
+  g.p[0].ammo[{lava:"fire",ice:"ice",storm:"lightning"}[kind]] = 100;
   g.step([{ mastery: kind, fire: true, angle: 0 }, { mastery: kind }]);
   g.step([]);
   g.step([]);
   const q = g.p[1];
   A.equal(q.hp, 180);
-  A.equal(q.debuffs[k].stacks, 3);
+  A.equal(q.debuffs[k].stacks, 0);
   A(!q.locked && !q.debuffs.slow.timer);
 }
 console.log("Element immunity, base hit, mixed terrain and double charge OK");
@@ -65,10 +66,16 @@ for (const [kind, k, cd] of cases) {
   const o = g.p[0];
   g.step([{ mastery: kind }]);
   o.debuffs[k].stacks = 5;
+  A(!g.view(0).me.ultReady);
+  g.step([{ ult: true }]);
+  A.equal(g.view(0).me.ultCd, 0);
+  A.equal(g.view(0).me.ultStacks, 5);
+  o.debuffs[k].stacks = 6;
   A(g.view(0).me.ultReady);
   g.step([{ ult: true }]);
   A.equal(g.view(0).me.ultCd, cd - 0.1);
   A(!g.view(0).me.ultReady);
+  A.equal(g.view(0).me.ultStacks, 0);
   // Release the persistent armor early to isolate the timer from the active effect.
   o.iceArmorHp = 0;
   for (let t = 1; t < cd * 10; t++) {
@@ -82,7 +89,16 @@ for (const [kind, k, cd] of cases) {
   g.step([{ ult: true }]);
   A.equal(g.view(0).me.ultCd, cd - 0.1);
 }
-console.log("Fire 10s, storm 25s, ice 30s: exact cooldown and repeat cast OK");
+console.log("All ultimates 20s: exact cooldown and repeat cast OK");
+
+const charged = setup();
+charged.step([{ mastery: "ice" }]);
+for (const kind of ["burn", "shock", "frost"]) charged.p[0].debuffs[kind].stacks = 2;
+A(charged.view(0).me.ultReady);
+charged.step([{ ult: true }]);
+A.equal(charged.view(0).me.ultStacks, 0);
+A.equal(charged.p[0].iceArmorHp, 100);
+console.log("Five stacks blocked, six of one element or mixed stacks consumed on cast");
 
 A.equal(RULES.panicChance, 0.1);
 function burning(seed, mastery = "storm") {
@@ -158,6 +174,9 @@ function trio(kinds) {
   });
   const g = game(map);
   g.step(kinds.map((mastery) => ({ mastery })));
+  // Equip only the attacker for these elemental projectile fixtures.
+  const ammo = {lava:"fire", ice:"ice", storm:"lightning"};
+  g.p[0].ammo[ammo[kinds[0]]] = 100;
   return g;
 }
 for (const element of ["lava", "ice", "storm"]) {
@@ -170,21 +189,26 @@ for (const element of ["lava", "ice", "storm"]) {
     caster.ultFireShots = 2;
   }
   if (element === "ice") {
-    victim.iceArmorHp = 10;
+    victim.iceArmorHp = victim.iceArmorMax = 10;
   }
   g.step([{ fire: true, angle: 0 }]);
   tick(g, 2);
-  A.equal(victim.hp, element === "ice" ? 190 : 180);
+  A.equal(victim.hp, element === "ice" ? 200 : 180);
   A.equal(side.hp, 200);
   A.equal(side.shieldHp, 65);
   A.equal(side.locked, false);
-  if (element !== "storm") {
+  if (element === "ice") {
+    A(g.events.some(e => e.type === "iceStasis"));
+    A(g.view(1).me.iceStasis > 2.8);
+    A(!g.view(0).zones.some(z => z.type === "ice"));
+    A.equal(victim.debuffs.frost.stacks, 0);
+  } else if (element === "lava") {
     A(g.view(0).zones.some((z) => z.type === element && z.ttl > 0));
-    A(victim.debuffs[element === "lava" ? "burn" : "frost"].stacks > 3);
+    A(victim.debuffs.burn.stacks > 0);
     A(!caster.debuffs.freeze.timer);
     A.equal(caster.hp, 200);
   } else {
-    caster.debuffs.shock.stacks = 5;
+    caster.debuffs.shock.stacks = 6;
     g.step([{ ult: true }]);
     tick(g, 95);
     A.equal(victim.hp, 180);
@@ -197,9 +221,9 @@ multi.p[0].ammo.fire = 100;
 multi.step([{ fire: true, angle: 0 }]);
 tick(multi, 2);
 A(multi.p[1].hp < 180 && multi.p[1].hp > 178);
-A.equal(multi.p[1].debuffs.burn.stacks, 3);
+A.equal(multi.p[1].debuffs.burn.stacks, 0);
 A.equal(multi.p[1].debuffs.frost.stacks, 1);
-console.log("Fire splash, ice shatter, temporary terrain, storm chain/orbs and mixed damage OK");
+console.log("Fire splash, ice stasis, temporary terrain, storm chain/orbs and mixed damage OK");
 // An expired burn must not carry a partial second into the next burn.
 const fresh = burning(found);
 fresh.p[0].debuffs.burn.timer = 90;

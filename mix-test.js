@@ -25,8 +25,9 @@ const A = require("node:assert/strict"),
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const data = new Float32Array(meter.fftSize);
       async function measure(track, fx, volume = 0.5) {
-        sound.setVolume(volume);
-        sound.music(track, track >= 0);
+        sound.setVolume("music", volume);
+        sound.setVolume("effects", volume);
+        await sound.music(track, track >= 0);
         await wait(220);
         let energy = 0,
           peak = 0,
@@ -56,16 +57,17 @@ const A = require("node:assert/strict"),
       }
       const effects = await measure(-1, true),
         tracks = [];
-      for (let i = 0; i < 6; i++) tracks.push(await measure(i, false));
+      for (const skin of [1,0]) tracks.push(await measure(skin, false));
       const full = await measure(1, true, 1);
-      return { effects, tracks, full };
+      const fast = await measure(0, true, 1);
+      return { effects, tracks, full, fast };
     });
     console.log(JSON.stringify(result));
     A(
-      result.tracks.every((t) => t.db >= result.effects.db - 1),
-      "music masked",
+      result.tracks.every((t) => result.effects.db >= t.db - 1 && result.effects.db <= t.db + 5),
+      "dense combat effects should be audible alongside the music",
     );
-    A(result.full.peak < 1, "clipping");
+    A(result.fast.peak < 1 && result.full.peak < 1, "clipping");
   } finally {
     await browser.close();
   }
