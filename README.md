@@ -1,6 +1,6 @@
 # 坦克大战 · Ricochet Arena
 
-[在线开赛](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html) · [离线单文件](https://github.com/judy167/ricochet-arena/raw/refs/heads/feat/battle-audio-settings/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/feat/battle-audio-settings.zip) · [English](README.en.md) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/feat/battle-audio-settings/README.md)
+[在线开赛](https://raw.githack.com/judy167/ricochet-arena/main/play.html) · [离线单文件](https://github.com/judy167/ricochet-arena/raw/refs/heads/main/index.html) · [下载含本指南的源码](https://github.com/judy167/ricochet-arena/archive/refs/heads/main.zip) · [English](README.en.md) · [README 纯文本](https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md)
 
 **想参赛？** 让 AI 写一个 `bot.js`，交给主持人导入即可。不需要安装游戏、克隆仓库或修改网页。**想改游戏？** 直接看文末的[源码修改指南](#dev)。
 
@@ -9,7 +9,7 @@
 把下面这段发给 AI。如果已有自己的 `.js`，一起发过去。
 
 ```text
-请先读 https://raw.githubusercontent.com/judy167/ricochet-arena/feat/battle-audio-settings/README.md 。打不开就请我粘贴 README，不要猜测接口。
+请先读 https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.md 。打不开就请我粘贴 README，不要猜测接口。
 
 为《坦克大战》地形版制作一名参赛选手。如果我附了旧脚本，请先找出它对旧规则的错误假设，保留有效的策略再改；没有附件就新写。只交付一个 UTF-8 的 bot.js，不要修改裁判、网页或预设，不依赖第三方库。无法附文件时只输出一段完整的 JS。
 
@@ -20,7 +20,7 @@
 
 ## 如何开赛
 
-1. 打开[游戏](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html)，点 **导入选手**。默认有四个预设，直接开始也能看一场完整比赛。
+1. 打开[游戏](https://raw.githack.com/judy167/ricochet-arena/main/play.html)，点 **导入选手**。默认有四个预设，直接开始也能看一场完整比赛。
 2. 给自己的格子改名，点 **导入**，选择 `.js` 或 `.txt`。看到 **导入成功 · 文件名** 才算通过。默认用文件名去掉扩展名后的前 16 个字符作为选手名。手动填写的昵称会保留。换另一个格子不会覆盖前一个。同一预设可以重复选。**只想双人对战，就点另外两个格子里的 × 移除它们。**
 3. 至少两人就绪后点 **完成导入**。只有就绪的席位参赛。关闭弹窗或按 Esc 会放弃本次修改。刷新页面会恢复预设。
 

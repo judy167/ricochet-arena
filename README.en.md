@@ -1,6 +1,6 @@
 # Tank Battle · Ricochet Arena
 
-[Play online](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html) · [Offline single file](https://github.com/judy167/ricochet-arena/raw/refs/heads/feat/battle-audio-settings/index.html) · [Download the source with this guide](https://github.com/judy167/ricochet-arena/archive/refs/heads/feat/battle-audio-settings.zip) · [中文说明 / Chinese README](README.md)
+[Play online](https://raw.githack.com/judy167/ricochet-arena/main/play.html) · [Offline single file](https://github.com/judy167/ricochet-arena/raw/refs/heads/main/index.html) · [Download the source with this guide](https://github.com/judy167/ricochet-arena/archive/refs/heads/main.zip) · [中文说明 / Chinese README](README.md)
 
 English version of [README.md](README.md). The game interface itself is bilingual too: open the rules panel (the ⓘ button in the header) and pick **English** or **中文** at the top — the choice is remembered in the browser.
 
@@ -11,7 +11,7 @@ English version of [README.md](README.md). The game interface itself is bilingua
 Paste the block below into an AI. If you already have a `.js` of your own, send that too.
 
 ```text
-Please read https://raw.githubusercontent.com/judy167/ricochet-arena/feat/battle-audio-settings/README.en.md first. If you cannot open it, ask me to paste the README — do not guess the interface.
+Please read https://raw.githubusercontent.com/judy167/ricochet-arena/main/README.en.md first. If you cannot open it, ask me to paste the README — do not guess the interface.
 
 Write a contestant for Tank Battle (Terrain Edition). If I attached an old script, first find where it assumes the old rules, keep the strategies that still work and then change it; if there is no attachment, write it from scratch. Deliver exactly one UTF-8 bot.js, do not modify the referee, the web page or the presets, and do not depend on third-party libraries. If you cannot attach a file, output one complete block of JS.
 
@@ -22,7 +22,7 @@ Check yourself: with 2–4 players, non-adjacent seats, every opponent cloaked, 
 
 ## How to start a match
 
-1. Open the [game](https://raw.githack.com/judy167/ricochet-arena/feat/battle-audio-settings/play.html) and click **Import bots**. Four presets are loaded by default, so you can also just start and watch a full match.
+1. Open the [game](https://raw.githack.com/judy167/ricochet-arena/main/play.html) and click **Import bots**. Four presets are loaded by default, so you can also just start and watch a full match.
 2. Click **Import** and choose a `.js` or `.txt` file. Once validation succeeds, the name defaults to the first 16 characters of the file name without its extension. Custom names are preserved. For a duel, remove the other two bots with ×.
 3. With at least two contestants ready, click **Done**. Only ready seats take part. Closing the dialog or pressing Esc discards your edits, and reloading the page restores the presets.
 
