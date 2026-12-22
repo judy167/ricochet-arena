@@ -265,6 +265,87 @@
       backdrop-filter: blur(6px);
       pointer-events: none;
     }
+    #replayBadge {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 4;
+      padding: 5px 12px;
+      border-radius: 99px;
+      background: #0b121ad8;
+      border: 1px solid #73d8ff66;
+      color: #a9e7ff;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+    #prepare {
+      position: absolute;
+      z-index: 6;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(440px, 86%);
+      padding: clamp(16px, 3cqw, 28px);
+      text-align: center;
+      border-radius: 18px;
+      border: 1px solid #ffcf4a55;
+      background: linear-gradient(180deg, #14212ef2, #0b121af2);
+      box-shadow: 0 18px 60px #000b, inset 0 1px 0 #ffffff12;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+    .prepRing {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      border: 3px solid #ffcf4a26;
+      border-top-color: var(--gold);
+      animation: prepSpin 0.9s linear infinite;
+    }
+    @keyframes prepSpin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .prepRing { animation-duration: 2.4s; }
+    }
+    #prepareTitle {
+      display: block;
+      color: var(--white);
+      font-size: clamp(17px, 2.8cqw, 25px);
+      font-weight: 850;
+    }
+    #prepareDetail {
+      display: block;
+      margin-top: 7px;
+      color: var(--faint);
+      font-size: clamp(12px, 1.8cqw, 14px);
+      line-height: 1.5;
+    }
+    .prepTrack {
+      height: 7px;
+      margin: 16px 0 8px;
+      border-radius: 99px;
+      background: #26394b;
+      overflow: hidden;
+    }
+    .prepTrack i {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ffcf4a, #ffe89a);
+      box-shadow: 0 0 12px #ffcf4a88;
+      transition: width 0.18s ease-out;
+    }
+    #prepareDone {
+      color: #c6d6e5;
+      font-size: clamp(11px, 1.6cqw, 13px);
+      font-variant-numeric: tabular-nums;
+    }
     #banner {
       position: absolute;
       inset: 3px;
@@ -794,7 +875,8 @@
     .labelInfo {min-width:0;flex:1}
     .label {min-width:15%}
     footer {justify-content:flex-end}
-    #counts {margin-right:auto}
+    #tracks {margin-right:auto}
+    #counts {margin-right:0}
     body.running footer {display:none}
     #matchControls {display:none;position:absolute;left:50%;transform:translateX(-50%);gap:6px}
     body.running #matchControls {display:flex}
@@ -852,10 +934,12 @@
       .ammoTags em:not(:first-child) {display:none}
       footer {display:grid;grid-template-columns:auto minmax(0,1fr) auto}
       #counts {grid-column:1/3;margin:0;justify-content:space-around}
-      #libraryBtn {grid-column:1;grid-row:2}
+      #tracks {grid-column:1/3;grid-row:2;margin:0;justify-content:space-around}
+      #libraryBtn {grid-column:1;grid-row:3}
       #edit {grid-column:3;grid-row:1}
       #seedBox {width:100%;max-width:none}
-      #start {grid-column:3;grid-row:2}
+      #seedBox {grid-column:2;grid-row:3}
+      #start {grid-column:3;grid-row:3}
     }
     @container (max-width:365px) {
       h1 canvas {width:28px;height:28px}
@@ -948,6 +1032,18 @@
       html:lang(en) #round .boost {font-size:10px}
       html:lang(en) #counts button {padding:0 2px;font-size:10px}
     }
+    /* Short landscape screens have one footer row but now also a track switch.
+       Keep every control on that row readable; the optional seed is omitted
+       at the narrowest widths instead of squeezing the start button. */
+    @media (max-height:620px) and (min-width:540px) and (max-width:680px) {
+      html body main footer {gap:3px}
+      html body main #seedBox {display:none}
+      html body main :is(#counts,#tracks) {flex:none;padding:2px}
+      html body main :is(#counts,#tracks) button {flex:none;white-space:nowrap;font-size:11px;padding:0 4px}
+      html body main #tracks button {height:24px}
+      html body main #libraryBtn {flex:none}
+      html body main :is(#edit,#start) {flex:none;white-space:nowrap;font-size:11px;padding:0 7px;min-width:0}
+    }
   </style>
   <body>
     <main>
@@ -990,7 +1086,15 @@
       <div id="stage">
         <canvas id="field" width="1920" height="1080" aria-label="坦克对战场地" data-i18n-aria="arenaLabel"></canvas>
         <div id="pausePill" hidden data-i18n="pausedPill">已暂停 · 按空格继续</div>
+        <div id="replayBadge" hidden data-i18n="replayBadge">预演回放</div>
         <div id="banner" role="status" hidden><div id="headline"></div></div>
+        <div id="prepare" role="status" aria-live="polite" hidden>
+          <div class="prepRing" aria-hidden="true"></div>
+          <strong id="prepareTitle"></strong>
+          <span id="prepareDetail"></span>
+          <div class="prepTrack" aria-hidden="true"><i id="prepareFill"></i></div>
+          <span id="prepareDone"></span>
+        </div>
       </div>
       <div class="hud" id="south">
         <div id="matchControls">
@@ -1004,6 +1108,10 @@
           ><button data-count="21" aria-pressed="false" data-i18n="gamesCount">21 局</button
           ><button data-count="31" aria-pressed="false" data-i18n="gamesCount">31 局</button
           ><button data-count="51" aria-pressed="false" data-i18n="gamesCount">51 局</button>
+        </div>
+        <div class="group" id="tracks" role="group" aria-label="对战模式" data-i18n-aria="trackGroup">
+          <button data-track="live" aria-pressed="true" data-i18n="trackLive" data-i18n-title="trackLiveHint" title="实时对战：逐帧计算与播放，保持原有思考时限">实时</button>
+          <button data-track="replay" aria-pressed="false" data-i18n="trackReplay" data-i18n-title="trackReplayHint" title="预计算回放：整场先算完再播放，不设思考时限，可随时停止">预演</button>
         </div>
         <label class="seedBox" id="seedBox" data-i18n-title="seedHint" title="输入自定义裁判种子/赛盐可完全复现整组系列赛；留空则每局真随机"><input id="seedInput" data-i18n-aria="refSeedLabel" data-i18n-ph="seedPlaceholder" type="text" maxlength="32" placeholder="裁判种子(留空随机)" aria-label="裁判种子" /></label>
         <button id="libraryBtn" data-i18n-aria="libraryTitle" data-i18n-title="libraryTitle"><span data-i18n="libraryTitle">脚本库</span></button>
@@ -1140,6 +1248,16 @@ const I18N = {
     ammoStorm: "雷弹",
     roundN: "第 {0} / {1} 局",
     roundOvertime: "加赛 {0} 局",
+    trackGroup: "对战模式",
+    trackLive: "实时",
+    trackLiveHint: "实时对战：逐帧计算与播放，保持原有思考时限",
+    trackReplay: "预演",
+    trackReplayHint: "预计算回放：整场先算完再播放，不设思考时限，可随时停止",
+    prepareTitle: "正在预计算 · 第 {0} / {1} 局",
+    prepareOvertime: "正在预计算 · 加赛第 {0} 局",
+    prepareDetail: "本模式不设思考时限；整场算完后可流畅回放",
+    prepareDone: "已完成 {0} / {1} 局",
+    replayBadge: "预演回放",
 
     // pause and banners
     pause: "暂停",
@@ -1273,6 +1391,16 @@ const I18N = {
     ammoStorm: "Bolt shot",
     roundN: "Game {0} / {1}",
     roundOvertime: "OT {0}",
+    trackGroup: "Match mode",
+    trackLive: "Live",
+    trackLiveHint: "Live match: compute and play frame by frame with the original time limits",
+    trackReplay: "Replay",
+    trackReplayHint: "Precompute the whole match, then replay smoothly without a thinking time limit; you can stop at any time",
+    prepareTitle: "Preparing · Game {0} / {1}",
+    prepareOvertime: "Preparing · Overtime {0}",
+    prepareDetail: "No thinking time limit; the full match is computed before smooth playback",
+    prepareDone: "{0} / {1} games computed",
+    replayBadge: "Replay",
 
     // pause and banners
     pause: "Pause",
@@ -4470,7 +4598,13 @@ function draw(map, f, now = performance.now()) {
   }
 }
 // Contestants live in separate disposable workers. Only the referee calls game.step.
-function runner(code, label) {
+// options can relax the live watchdog for offline preparation. A timeout of 0
+// disables that watchdog; the worker still terminates on close() or an error.
+function runner(code, label, options = {}) {
+  const limits = {
+    timeout: options.timeout ?? 600,
+    firstTimeout: options.firstTimeout ?? 1800,
+  };
   const src = `'use strict';
  const __brain=(()=>{\n${code}\n;return decide})();
  const __memory={};
@@ -4518,7 +4652,8 @@ function runner(code, label) {
     ask(s) {
       return new Promise((resolve, reject) => {
         if (failed) return reject(Error(failed));
-        const id = setTimeout(() => fail(T("runnerTimeout")), seq ? 600 : 1800);
+        const limit = seq ? limits.timeout : limits.firstTimeout;
+        const id = limit > 0 ? setTimeout(() => fail(T("runnerTimeout")), limit) : 0;
         waiting = { resolve, reject, id };
         w.postMessage({ s, seq: ++seq });
       });
@@ -4718,7 +4853,10 @@ let world,
   count = 11,
   epoch = 0,
   between = 0,
-  seedCounter = 0;
+  seedCounter = 0,
+  trackMode = "live",
+  replayRun = null,
+  preparing = false;
 
 // Cached HUD state to avoid redundant DOM writes on every frame
 const hudCache = {
@@ -4834,7 +4972,7 @@ function banner(text = "", variant = "") {
 function updatePauseUI() {
   const btn = $("pause");
   btn.innerHTML = icon(paused ? "player-play-filled" : "pause");
-  btn.disabled = !running;
+  btn.disabled = !running || preparing;
   btn.title = T(paused ? "resume" : "pause");
   btn.setAttribute("aria-pressed", String(paused));
   btn.setAttribute("aria-label", T(paused ? "resume" : "pause"));
@@ -4846,13 +4984,16 @@ function syncMusic() {
 }
 document.addEventListener("visibilitychange",syncMusic);
 function setPaused(val) {
-  if (!running) return;
+  if (!running || preparing) return;
   paused = Boolean(val);
   last = performance.now();
   debt = 0;
   updatePauseUI();
   syncMusic();
-  if (!paused) pump();
+  if (!paused) {
+    if (trackMode === "replay") replayFeed();
+    else pump();
+  }
 }
 
 function dispose() {
@@ -4863,9 +5004,9 @@ function dispose() {
   queue = [];
 }
 
-function resetBoard() {
+function resetBoard(mapOverride) {
   dispose();
-  world = game(randomMap());
+  world = game(mapOverride || randomMap());
   kicks = [];
   flash = [];
   sparks = [];
@@ -4896,13 +5037,23 @@ function finish(text, style = "") {
   dispose();
   running = false;
   paused = false;
+  preparing = false;
+  replayRun = null;
   document.body.classList.remove("running");
+  clearReplayStatus();
   updatePauseUI();
   syncMusic();
   banner(text, style);
 }
 
 function nextRound() {
+  if (trackMode === "replay") {
+    const run = replayRun;
+    if (!run?.playing || !run.rounds[run.position + 1]) return;
+    run.position++;
+    replayRound(run);
+    return;
+  }
   resetBoard();
   syncMusic();
   try {
@@ -4917,7 +5068,7 @@ function nextRound() {
 }
 
 async function pump() {
-  if (busy || roundDone || !running || paused || queue.length > 9) return;
+  if (busy || roundDone || !running || paused || trackMode !== "live" || queue.length > 9) return;
   const token = epoch;
   busy = true;
   try {
@@ -4925,19 +5076,7 @@ async function pump() {
       workers.map((w, i) => (world.p[i].hp ? w.ask(world.view(i)) : null)),
     );
     if (token !== epoch) return;
-    roundDone = world.step(moves, (p, balls, items, time, events, zones, escalation, dmgScale, zoneShadows, ballLightnings) =>
-      queue.push({
-        p,
-        b: balls.map((b) => ({ ...b, elements: [...(b.elements || [])] })),
-        items: items.map((it) => ({ ...it })),
-        zones: zones ? zones.map((z) => ({ ...z })) : world.zones.map((z) => ({ ...z })),
-        ballLightnings: ballLightnings ? ballLightnings.map((bl) => ({ ...bl })) : [],
-        escalation: escalation ?? 0,
-        dmgScale: dmgScale ?? 1,
-        time,
-        events: events ? events.slice() : [],
-      }),
-    );
+    roundDone = world.step(moves, captureSnapshot);
   } catch (e) {
     if (token === epoch) finish(e.message, "error");
   } finally {
@@ -4945,6 +5084,123 @@ async function pump() {
       busy = false;
       if (queue.length <= 9 && !paused) pump();
     }
+  }
+}
+
+// ── dual tracks ─────────────────────────────────────────────────────────────
+// Live: workers answer while playback consumes a small rolling buffer.
+// Replay: first record every round's actions without a thinking timeout, then
+// replay the deterministic engine from those actions with no workers at all.
+// Refill target; the last world.step may overshoot by up to its six snapshots.
+const REPLAY_BUFFER_FRAMES = 90;
+const OFFLINE_LIMITS = Object.freeze({ timeout: 0, firstTimeout: 0 });
+
+function captureSnapshot(p, balls, items, time, events, zones, escalation, dmgScale, zoneShadows, ballLightnings) {
+  queue.push({
+    p,
+    b: balls.map((b) => ({ ...b, elements: [...(b.elements || [])] })),
+    items: items.map((it) => ({ ...it })),
+    zones: zones ? zones.map((z) => ({ ...z })) : world.zones.map((z) => ({ ...z })),
+    ballLightnings: ballLightnings ? ballLightnings.map((bl) => ({ ...bl })) : [],
+    escalation: escalation ?? 0,
+    dmgScale: dmgScale ?? 1,
+    time,
+    events: events ? events.slice() : [],
+  });
+}
+
+function clearReplayStatus() {
+  $("prepare").hidden = true;
+  $("replayBadge").hidden = true;
+  document.body.classList.remove("preparing");
+}
+
+function updatePreparation() {
+  const run = replayRun;
+  const visible = preparing && Boolean(run) && Boolean(run.rounds);
+  $("prepare").hidden = !visible;
+  document.body.classList.toggle("preparing", visible);
+  if (!visible) return;
+  const total = run.total;
+  const current = run.round;
+  const done = run.rounds.length;
+  $("prepareTitle").textContent =
+    current > total ? T("prepareOvertime", current) : T("prepareTitle", current, total);
+  $("prepareDetail").textContent = T("prepareDetail");
+  $("prepareDone").textContent = T("prepareDone", done, total);
+  $("prepareFill").style.width = Math.min(100, (done / total) * 100) + "%";
+}
+
+async function prepareReplay(run) {
+  try {
+    const ids = players().map((s) => s.id);
+    season = series(ids, count);
+    const rounds = [];
+    run.rounds = rounds;
+    while (!season.finished) {
+      if (replayRun !== run || !running) return;
+      run.round = season.round;
+      resetBoard();
+      if (replayRun !== run || !running) return;
+      updatePreparation();
+      for (const seatId of world.map.seats) {
+        const s = slots[seatId];
+        workers.push(runner(s.code, posAt(s.id) + " " + s.name, OFFLINE_LIMITS));
+      }
+      const actions = [];
+      let done = false;
+      while (!done) {
+        const moves = await Promise.all(
+          workers.map((w, i) => (world.p[i].hp ? w.ask(world.view(i)) : null)),
+        );
+        if (replayRun !== run || !running) return;
+        actions.push(moves);
+        // No frame copies are made on this track: only the chosen actions and
+        // one map reference are retained for each round.
+        done = world.step(moves);
+      }
+      const record = { map: world.map, actions, winner: world.winner };
+      const roundNo = season.round;
+      season.end(record.winner);
+      record.overtime = season.overtime && roundNo === season.count;
+      rounds.push(record);
+      dispose();
+      updatePreparation();
+      // Let the progress card paint between rounds even with fast bots.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    if (replayRun !== run || !running) return;
+    preparing = false;
+    season = series(ids, count);
+    run.position = 0;
+    run.playing = true;
+    updatePreparation();
+    updatePauseUI();
+    replayRound(run);
+  } catch (e) {
+    if (replayRun === run) finish(e.message, "error");
+  }
+}
+
+function replayRound(run) {
+  const record = run.rounds?.[run.position];
+  if (!record || replayRun !== run || !running) return;
+  resetBoard(record.map);
+  run.actions = record.actions;
+  run.actionIndex = 0;
+  $("replayBadge").hidden = false;
+  replayFeed();
+  updatePauseUI();
+  syncMusic();
+}
+
+function replayFeed() {
+  const run = replayRun;
+  if (trackMode !== "replay" || preparing || !running || !run?.playing || roundDone) return;
+  while (queue.length < REPLAY_BUFFER_FRAMES && run.actionIndex < run.actions.length) {
+    const moves = run.actions[run.actionIndex++];
+    roundDone = world.step(moves, captureSnapshot);
+    if (roundDone) break;
   }
 }
 
@@ -4978,9 +5234,12 @@ function loop(now) {
   last = now;
   let stepped = false;
   if (running && !paused && !document.hidden) {
-    if (between) {
+    if (preparing) {
+      // Offline preparation has no frames to show yet.
+    } else if (between) {
       if (now >= between) nextRound();
     } else {
+      if (trackMode === "replay") replayFeed();
       debt = Math.min(360, debt + dt * +$("speed").value);
       while (queue.length && debt >= 10 * (queue[0].time - frame.time)) {
         const prev = frame;
@@ -4991,6 +5250,7 @@ function loop(now) {
       }
       if (stepped) score(frame.p, false);
       if (!queue.length && roundDone) result(now);
+      else if (trackMode === "replay") replayFeed();
       else pump();
     }
   }
@@ -5018,6 +5278,15 @@ function startMatch() {
   sound.play("start");
   running = true;
   paused = false;
+  replayRun = null;
+  preparing = false;
+  clearReplayStatus();
+  let nextReplayRun = null;
+  if (trackMode === "replay") {
+    nextReplayRun = { rounds: [], round: 1, total: count, playing: false };
+    replayRun = nextReplayRun;
+    preparing = true;
+  }
   document.body.classList.add("running");
   updatePauseUI();
   seeds.clear();
@@ -5026,15 +5295,19 @@ function startMatch() {
     players().map((s) => s.id),
     count,
   );
-  nextRound();
+  if (nextReplayRun) prepareReplay(nextReplayRun);
+  else nextRound();
 }
 
 function stopMatch() {
   if (!running) return;
   running = false;
   paused = false;
+  replayRun = null;
+  preparing = false;
   season = null;
   document.body.classList.remove("running");
+  clearReplayStatus();
   resetBoard();
   updatePauseUI();
   syncMusic();
@@ -5047,6 +5320,17 @@ $("start").onclick = () => {
 $("restart").onclick = () => {
   if (running) startMatch();
 };
+
+function syncTrackUI() {
+  for (const btn of $("tracks").children)
+    btn.setAttribute("aria-pressed", String(btn.dataset.track === trackMode));
+}
+for (const btn of $("tracks").children)
+  btn.onclick = () => {
+    if (running) return;
+    trackMode = btn.dataset.track === "replay" ? "replay" : "live";
+    syncTrackUI();
+  };
 
 $("stop").onclick = stopMatch;
 
@@ -5356,6 +5640,9 @@ window.addEventListener("pagehide", () => {
   dispose();
   running = false;
   paused = false;
+  preparing = false;
+  replayRun = null;
+  clearReplayStatus();
   syncMusic();
   sound.ctx?.suspend();
 });
@@ -5395,6 +5682,7 @@ afterLangChange = () => {
   updatePauseUI();
   renderLevels.forEach(render => render());
   updateScreen();
+  updatePreparation();
   if (frame) score(frame.p, true);
   if (season?.finished) banner(winnerText());
 };

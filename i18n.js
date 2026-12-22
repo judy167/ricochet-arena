@@ -93,6 +93,16 @@ const I18N = {
     ammoStorm: "雷弹",
     roundN: "第 {0} / {1} 局",
     roundOvertime: "加赛 {0} 局",
+    trackGroup: "对战模式",
+    trackLive: "实时",
+    trackLiveHint: "实时对战：逐帧计算与播放，保持原有思考时限",
+    trackReplay: "预演",
+    trackReplayHint: "预计算回放：整场先算完再播放，不设思考时限，可随时停止",
+    prepareTitle: "正在预计算 · 第 {0} / {1} 局",
+    prepareOvertime: "正在预计算 · 加赛第 {0} 局",
+    prepareDetail: "本模式不设思考时限；整场算完后可流畅回放",
+    prepareDone: "已完成 {0} / {1} 局",
+    replayBadge: "预演回放",
 
     // pause and banners
     pause: "暂停",
@@ -226,6 +236,16 @@ const I18N = {
     ammoStorm: "Bolt shot",
     roundN: "Game {0} / {1}",
     roundOvertime: "OT {0}",
+    trackGroup: "Match mode",
+    trackLive: "Live",
+    trackLiveHint: "Live match: compute and play frame by frame with the original time limits",
+    trackReplay: "Replay",
+    trackReplayHint: "Precompute the whole match, then replay smoothly without a thinking time limit; you can stop at any time",
+    prepareTitle: "Preparing · Game {0} / {1}",
+    prepareOvertime: "Preparing · Overtime {0}",
+    prepareDetail: "No thinking time limit; the full match is computed before smooth playback",
+    prepareDone: "{0} / {1} games computed",
+    replayBadge: "Replay",
 
     // pause and banners
     pause: "Pause",

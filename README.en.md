@@ -30,6 +30,13 @@ Open **Script library** on the home screen to paste, view, save or delete script
 4. Choose **11 / 21 / 31 / 51 games** and click **Start match**. Space pauses or resumes and F toggles fullscreen. In Settings you can adjust the music and sound effects separately without pausing. Music starts muted and effects start at 50%.
 5. **Restart** resets the score and starts a new series with the same settings. **Stop** returns to setup and keeps your bots. These controls sit below the arena.
 
+**Live / Replay tracks**: the **Live / Replay** switch before a match selects how that series is computed. Live is the default; neither track changes the game rules.
+
+- **Live** keeps the original mode. Bots think in a separate worker for each round, with 1.8 s for the first decision and 0.6 s for each later one; missing the deadline still counts as a timeout. Thinking overlaps playback, so busy multiplayer matches or high speeds may not fill the playback buffer fast enough.
+- **Replay** first computes the whole series in the background, including any tie-breaks, under the real rules. For each round it records only the map, seed and the actions submitted every 0.1 game-seconds; it does not store frame snapshots. A progress card covers the arena while preparing. Pause is unavailable then, but **Stop** cancels the workers at any time. A bot stuck in an infinite decision loop will not time out by itself; stop it manually. Once the series is ready, all computing workers are closed and the saved series plays from round 1 with the same maps and exact recorded actions. Playback still supports pause, resume, speed and scoring, but runs no bot decisions. Replay removes the per-decision thinking limit without changing any other rule.
+
+The **Replay** track means “compute the whole match first, then play it back”, not rerunning a series from a fixed seed. The referee seed you enter applies to the preparation as usual. Bots that use `Math.random()` or wall-clock time may still produce different recordings between preparations, but playback reproduces the recorded run exactly. Use repeated live series with fixed seeds to compare the robustness of two scripts.
+
 **Replay a series** by entering the same seed before each match, for example `crystal`. Keep the same version, seats, bots and game count. Leave the seed blank for random maps. A bot that uses the wall clock or `Math.random()` may still behave differently.
 
 **Scoring**: the last tank alive in a game wins it. If everyone is out, or 60 game-seconds pass with no physics step that reduces the total HP on the field, the game is a draw and scores nothing. After the full number of games the contestant with the most wins takes the title. If the leaders are tied, only those tied contestants keep playing tie-break games until there is a single champion. Drawn tie-breaks continue, so scripts that never engage may loop for a long time.
@@ -163,6 +170,7 @@ node match-ui-test.js
 node mix-test.js
 node bot-import-test.js
 node library-test.js
+node dual-track-test.js
 ```
 
 - `terrain-test.js`: 500 seeds, terrain spacing and expansion, stacking, ice armor and damage multipliers.
@@ -172,4 +180,5 @@ node library-test.js
 - `controls-test.js`: materials, narrow screens, fullscreen, pause, volume, the two tracks and a full series.
 - `library-test.js` checks saving, reuse after reload, duplicate names, deletion and importing when storage is unavailable.
 - `bot-import-test.js`: extracts the example from this README and actually imports it, then checks recovery from invalid files, separate seats, cloaking, abilities, a fixed seed and tie-breaks. Set `GAME_URL` to re-run it against a deployed page.
+- `dual-track-test.js`: runs in a real browser and checks that live timeouts still fire, replay never triggers a thinking timeout and Stop terminates an infinite-loop script. It computes a full 11-game series, replays it with zero workers, checks equal wins, progress UI and a live smoke match, then checks narrow-screen footer buttons.
 - The package also keeps older `map/rules/buff/veil/multi/series/match/browser/embed-test.js` tests. They assume fixed spawn corners, 100 HP, old presets or old scoring, and they are **not the acceptance criteria for this version**. When migrating, compare them against the rules one by one — do not change the gameplay back just to make an old assertion pass.

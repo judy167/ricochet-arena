@@ -49,7 +49,10 @@ let world,
   count = 11,
   epoch = 0,
   between = 0,
-  seedCounter = 0;
+  seedCounter = 0,
+  trackMode = "live",
+  replayRun = null,
+  preparing = false;
 
 // Cached HUD state to avoid redundant DOM writes on every frame
 const hudCache = {
@@ -165,7 +168,7 @@ function banner(text = "", variant = "") {
 function updatePauseUI() {
   const btn = $("pause");
   btn.innerHTML = icon(paused ? "player-play-filled" : "pause");
-  btn.disabled = !running;
+  btn.disabled = !running || preparing;
   btn.title = T(paused ? "resume" : "pause");
   btn.setAttribute("aria-pressed", String(paused));
   btn.setAttribute("aria-label", T(paused ? "resume" : "pause"));
@@ -177,13 +180,16 @@ function syncMusic() {
 }
 document.addEventListener("visibilitychange",syncMusic);
 function setPaused(val) {
-  if (!running) return;
+  if (!running || preparing) return;
   paused = Boolean(val);
   last = performance.now();
   debt = 0;
   updatePauseUI();
   syncMusic();
-  if (!paused) pump();
+  if (!paused) {
+    if (trackMode === "replay") replayFeed();
+    else pump();
+  }
 }
 
 function dispose() {
@@ -194,9 +200,9 @@ function dispose() {
   queue = [];
 }
 
-function resetBoard() {
+function resetBoard(mapOverride) {
   dispose();
-  world = game(randomMap());
+  world = game(mapOverride || randomMap());
   kicks = [];
   flash = [];
   sparks = [];
@@ -227,13 +233,23 @@ function finish(text, style = "") {
   dispose();
   running = false;
   paused = false;
+  preparing = false;
+  replayRun = null;
   document.body.classList.remove("running");
+  clearReplayStatus();
   updatePauseUI();
   syncMusic();
   banner(text, style);
 }
 
 function nextRound() {
+  if (trackMode === "replay") {
+    const run = replayRun;
+    if (!run?.playing || !run.rounds[run.position + 1]) return;
+    run.position++;
+    replayRound(run);
+    return;
+  }
   resetBoard();
   syncMusic();
   try {
@@ -248,7 +264,7 @@ function nextRound() {
 }
 
 async function pump() {
-  if (busy || roundDone || !running || paused || queue.length > 9) return;
+  if (busy || roundDone || !running || paused || trackMode !== "live" || queue.length > 9) return;
   const token = epoch;
   busy = true;
   try {
@@ -256,19 +272,7 @@ async function pump() {
       workers.map((w, i) => (world.p[i].hp ? w.ask(world.view(i)) : null)),
     );
     if (token !== epoch) return;
-    roundDone = world.step(moves, (p, balls, items, time, events, zones, escalation, dmgScale, zoneShadows, ballLightnings) =>
-      queue.push({
-        p,
-        b: balls.map((b) => ({ ...b, elements: [...(b.elements || [])] })),
-        items: items.map((it) => ({ ...it })),
-        zones: zones ? zones.map((z) => ({ ...z })) : world.zones.map((z) => ({ ...z })),
-        ballLightnings: ballLightnings ? ballLightnings.map((bl) => ({ ...bl })) : [],
-        escalation: escalation ?? 0,
-        dmgScale: dmgScale ?? 1,
-        time,
-        events: events ? events.slice() : [],
-      }),
-    );
+    roundDone = world.step(moves, captureSnapshot);
   } catch (e) {
     if (token === epoch) finish(e.message, "error");
   } finally {
@@ -276,6 +280,123 @@ async function pump() {
       busy = false;
       if (queue.length <= 9 && !paused) pump();
     }
+  }
+}
+
+// ── dual tracks ─────────────────────────────────────────────────────────────
+// Live: workers answer while playback consumes a small rolling buffer.
+// Replay: first record every round's actions without a thinking timeout, then
+// replay the deterministic engine from those actions with no workers at all.
+// Refill target; the last world.step may overshoot by up to its six snapshots.
+const REPLAY_BUFFER_FRAMES = 90;
+const OFFLINE_LIMITS = Object.freeze({ timeout: 0, firstTimeout: 0 });
+
+function captureSnapshot(p, balls, items, time, events, zones, escalation, dmgScale, zoneShadows, ballLightnings) {
+  queue.push({
+    p,
+    b: balls.map((b) => ({ ...b, elements: [...(b.elements || [])] })),
+    items: items.map((it) => ({ ...it })),
+    zones: zones ? zones.map((z) => ({ ...z })) : world.zones.map((z) => ({ ...z })),
+    ballLightnings: ballLightnings ? ballLightnings.map((bl) => ({ ...bl })) : [],
+    escalation: escalation ?? 0,
+    dmgScale: dmgScale ?? 1,
+    time,
+    events: events ? events.slice() : [],
+  });
+}
+
+function clearReplayStatus() {
+  $("prepare").hidden = true;
+  $("replayBadge").hidden = true;
+  document.body.classList.remove("preparing");
+}
+
+function updatePreparation() {
+  const run = replayRun;
+  const visible = preparing && Boolean(run) && Boolean(run.rounds);
+  $("prepare").hidden = !visible;
+  document.body.classList.toggle("preparing", visible);
+  if (!visible) return;
+  const total = run.total;
+  const current = run.round;
+  const done = run.rounds.length;
+  $("prepareTitle").textContent =
+    current > total ? T("prepareOvertime", current) : T("prepareTitle", current, total);
+  $("prepareDetail").textContent = T("prepareDetail");
+  $("prepareDone").textContent = T("prepareDone", done, total);
+  $("prepareFill").style.width = Math.min(100, (done / total) * 100) + "%";
+}
+
+async function prepareReplay(run) {
+  try {
+    const ids = players().map((s) => s.id);
+    season = series(ids, count);
+    const rounds = [];
+    run.rounds = rounds;
+    while (!season.finished) {
+      if (replayRun !== run || !running) return;
+      run.round = season.round;
+      resetBoard();
+      if (replayRun !== run || !running) return;
+      updatePreparation();
+      for (const seatId of world.map.seats) {
+        const s = slots[seatId];
+        workers.push(runner(s.code, posAt(s.id) + " " + s.name, OFFLINE_LIMITS));
+      }
+      const actions = [];
+      let done = false;
+      while (!done) {
+        const moves = await Promise.all(
+          workers.map((w, i) => (world.p[i].hp ? w.ask(world.view(i)) : null)),
+        );
+        if (replayRun !== run || !running) return;
+        actions.push(moves);
+        // No frame copies are made on this track: only the chosen actions and
+        // one map reference are retained for each round.
+        done = world.step(moves);
+      }
+      const record = { map: world.map, actions, winner: world.winner };
+      const roundNo = season.round;
+      season.end(record.winner);
+      record.overtime = season.overtime && roundNo === season.count;
+      rounds.push(record);
+      dispose();
+      updatePreparation();
+      // Let the progress card paint between rounds even with fast bots.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    if (replayRun !== run || !running) return;
+    preparing = false;
+    season = series(ids, count);
+    run.position = 0;
+    run.playing = true;
+    updatePreparation();
+    updatePauseUI();
+    replayRound(run);
+  } catch (e) {
+    if (replayRun === run) finish(e.message, "error");
+  }
+}
+
+function replayRound(run) {
+  const record = run.rounds?.[run.position];
+  if (!record || replayRun !== run || !running) return;
+  resetBoard(record.map);
+  run.actions = record.actions;
+  run.actionIndex = 0;
+  $("replayBadge").hidden = false;
+  replayFeed();
+  updatePauseUI();
+  syncMusic();
+}
+
+function replayFeed() {
+  const run = replayRun;
+  if (trackMode !== "replay" || preparing || !running || !run?.playing || roundDone) return;
+  while (queue.length < REPLAY_BUFFER_FRAMES && run.actionIndex < run.actions.length) {
+    const moves = run.actions[run.actionIndex++];
+    roundDone = world.step(moves, captureSnapshot);
+    if (roundDone) break;
   }
 }
 
@@ -309,9 +430,12 @@ function loop(now) {
   last = now;
   let stepped = false;
   if (running && !paused && !document.hidden) {
-    if (between) {
+    if (preparing) {
+      // Offline preparation has no frames to show yet.
+    } else if (between) {
       if (now >= between) nextRound();
     } else {
+      if (trackMode === "replay") replayFeed();
       debt = Math.min(360, debt + dt * +$("speed").value);
       while (queue.length && debt >= 10 * (queue[0].time - frame.time)) {
         const prev = frame;
@@ -322,6 +446,7 @@ function loop(now) {
       }
       if (stepped) score(frame.p, false);
       if (!queue.length && roundDone) result(now);
+      else if (trackMode === "replay") replayFeed();
       else pump();
     }
   }
@@ -349,6 +474,15 @@ function startMatch() {
   sound.play("start");
   running = true;
   paused = false;
+  replayRun = null;
+  preparing = false;
+  clearReplayStatus();
+  let nextReplayRun = null;
+  if (trackMode === "replay") {
+    nextReplayRun = { rounds: [], round: 1, total: count, playing: false };
+    replayRun = nextReplayRun;
+    preparing = true;
+  }
   document.body.classList.add("running");
   updatePauseUI();
   seeds.clear();
@@ -357,15 +491,19 @@ function startMatch() {
     players().map((s) => s.id),
     count,
   );
-  nextRound();
+  if (nextReplayRun) prepareReplay(nextReplayRun);
+  else nextRound();
 }
 
 function stopMatch() {
   if (!running) return;
   running = false;
   paused = false;
+  replayRun = null;
+  preparing = false;
   season = null;
   document.body.classList.remove("running");
+  clearReplayStatus();
   resetBoard();
   updatePauseUI();
   syncMusic();
@@ -378,6 +516,17 @@ $("start").onclick = () => {
 $("restart").onclick = () => {
   if (running) startMatch();
 };
+
+function syncTrackUI() {
+  for (const btn of $("tracks").children)
+    btn.setAttribute("aria-pressed", String(btn.dataset.track === trackMode));
+}
+for (const btn of $("tracks").children)
+  btn.onclick = () => {
+    if (running) return;
+    trackMode = btn.dataset.track === "replay" ? "replay" : "live";
+    syncTrackUI();
+  };
 
 $("stop").onclick = stopMatch;
 
@@ -687,6 +836,9 @@ window.addEventListener("pagehide", () => {
   dispose();
   running = false;
   paused = false;
+  preparing = false;
+  replayRun = null;
+  clearReplayStatus();
   syncMusic();
   sound.ctx?.suspend();
 });
@@ -726,6 +878,7 @@ afterLangChange = () => {
   updatePauseUI();
   renderLevels.forEach(render => render());
   updateScreen();
+  updatePreparation();
   if (frame) score(frame.p, true);
   if (season?.finished) banner(winnerText());
 };

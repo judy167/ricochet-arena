@@ -1,5 +1,11 @@
 // Contestants live in separate disposable workers. Only the referee calls game.step.
-function runner(code, label) {
+// options can relax the live watchdog for offline preparation. A timeout of 0
+// disables that watchdog; the worker still terminates on close() or an error.
+function runner(code, label, options = {}) {
+  const limits = {
+    timeout: options.timeout ?? 600,
+    firstTimeout: options.firstTimeout ?? 1800,
+  };
   const src = `'use strict';
  const __brain=(()=>{\n${code}\n;return decide})();
  const __memory={};
@@ -47,7 +53,8 @@ function runner(code, label) {
     ask(s) {
       return new Promise((resolve, reject) => {
         if (failed) return reject(Error(failed));
-        const id = setTimeout(() => fail(T("runnerTimeout")), seq ? 600 : 1800);
+        const limit = seq ? limits.timeout : limits.firstTimeout;
+        const id = limit > 0 ? setTimeout(() => fail(T("runnerTimeout")), limit) : 0;
         waiting = { resolve, reject, id };
         w.postMessage({ s, seq: ++seq });
       });
